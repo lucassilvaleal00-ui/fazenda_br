@@ -4,7 +4,6 @@ const G = { DIRT: 0, GRASS: 1, PATH: 2, WATER: 3, CLIFF: 4, PLAT: 5, FOREST: 6, 
 const BLOCK_GROUND = new Set([G.WATER, G.CLIFF, G.PLAT, G.FOREST]);
 
 const HOUSE = { x: 62, y: 4, w: 7, h: 6, doorX: 65, doorY: 9 };
-const RUIN = { x: 15, y: 11, w: 6, h: 5 };
 
 function smoothNoise(x, y, scale, seed) {
   const fx = x / scale, fy = y / scale;
@@ -72,7 +71,6 @@ function buildMap() {
   const rnd = makeRng(2026);
   const reserved = new Set();
   const reserve = (x0, y0, w, h) => { for (let y = y0; y < y0 + h; y++) for (let x = x0; x < x0 + w; x++) reserved.add(k(x, y)); };
-  reserve(RUIN.x - 1, RUIN.y - 1, RUIN.w + 2, RUIN.h + 2);
   reserve(36, 8, 7, 4); // chegada da trilha norte
 
   // cercas do quintal
@@ -83,7 +81,6 @@ function buildMap() {
   objs.set(k(41, 9), { t: 'sign', text: 'norte' });
   objs.set(k(76, 12), { t: 'sign', text: 'leste' });
   objs.set(k(8, 57), { t: 'sign', text: 'sul' });
-  objs.set(k(RUIN.x + 2, RUIN.y + RUIN.h), { t: 'sign', text: 'estufa' });
 
   const nearTree = (x, y) => {
     for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) {

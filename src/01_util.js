@@ -37,7 +37,7 @@ function shadeHex(h, f) { // f<1 escurece, f>1 clareia
 function makeCanvas(w, h) {
   const c = document.createElement('canvas');
   c.width = w; c.height = h;
-  const ctx = c.getContext('2d');
+  const ctx = c.getContext('2d', { willReadFrequently: true });
   ctx.imageSmoothingEnabled = false;
   return [c, ctx];
 }
@@ -100,4 +100,61 @@ function sprite(w, h, fn, ol = '#2a1a12', diag = false) {
   fn(ctx, c);
   if (ol) outline(c, ol, diag);
   return c;
+}
+
+// ---------- ajudantes da skill pixel-art-jogo-fazenda ----------
+// rampa: { dd, d, base, l, ll } (sombra profunda → brilho)
+function rp(dd, d, base, l, ll) { return { dd, d, base, l, ll: ll || l }; }
+// volume arredondado: sombra embaixo à direita, luz em cima à esquerda
+function blob(ctx, cx, cy, rx, ry, r, spark = true) {
+  E(ctx, cx, cy, rx, ry, r.d);
+  E(ctx, cx - rx * 0.12, cy - ry * 0.14, rx * 0.86, ry * 0.82, r.base);
+  E(ctx, cx - rx * 0.36, cy - ry * 0.38, rx * 0.42, ry * 0.36, r.l);
+  if (spark) P(ctx, Math.round(cx - rx * 0.5), Math.round(cy - ry * 0.5), r.ll);
+}
+// folha em forma de lente, sombreada pelo lado que fica longe da luz
+function leaf(ctx, x0, y0, ang, len, wid, r, rib = false) {
+  const dx = Math.cos(ang), dy = Math.sin(ang), px = -dy, py = dx;
+  const darkSide = (px + py) > 0 ? 1 : -1; // lado voltado para baixo/direita
+  const m = Math.ceil(len + wid + 1);
+  for (let y = Math.floor(y0 - m); y <= y0 + m; y++) for (let x = Math.floor(x0 - m); x <= x0 + m; x++) {
+    const ox = x + 0.5 - x0, oy = y + 0.5 - y0;
+    const u = ox * dx + oy * dy, v = ox * px + oy * py;
+    if (u < 0 || u > len) continue;
+    const w = wid * Math.pow(Math.sin(Math.PI * u / len), 0.75);
+    if (Math.abs(v) > w) continue;
+    let c = r.base;
+    if (v * darkSide > w * 0.25) c = r.d;
+    else if (v * darkSide < -w * 0.35 && u < len * 0.75) c = r.l;
+    if (rib && Math.abs(v) < 0.5 && u > 1.5 && u < len - 1.5) c = r.d;
+    P(ctx, x, y, c);
+  }
+}
+// copa de árvore com tufos sombreados e textura de folhas
+function canopy(ctx, cx, cy, rx, ry, r, n, seed) {
+  const rnd = makeRng(seed);
+  const blobs = [];
+  for (let i = 0; i < n; i++) {
+    const a = i * 2.39996 + rnd() * 0.6, d = Math.sqrt((i + 0.5) / n) * (0.85 + rnd() * 0.15); // espiral: cobre a copa por igual
+    const sz = Math.min(5 + rnd() * 3.5, Math.max(1.6, Math.min(rx, ry) * 0.8));
+    blobs.push([cx + Math.cos(a) * d * Math.max(0, rx - sz), cy + Math.sin(a) * d * Math.max(0, ry - sz), sz]);
+  }
+  blobs.sort((a, b) => a[1] - b[1]);
+  E(ctx, cx + 0.5, cy + 1, Math.max(1, rx - 3), Math.max(1, ry - 3), r.dd);
+  for (const [x, y, s] of blobs) {
+    E(ctx, x + 1, y + 1.5, s, s * .85, r.d);
+    E(ctx, x, y, s * .92, s * .78, r.base);
+    E(ctx, x - s * .32, y - s * .34, s * .5, s * .36, r.l);
+    P(ctx, Math.round(x - s * .5), Math.round(y - s * .5), r.ll);
+  }
+  // marquinhas de folha (pares de pixels) sobre o tom base
+  const img = ctx.getImageData(0, 0, ctx.canvas.width, ctx.canvas.height), dd = img.data;
+  const [br, bg, bb] = hexToRgb(r.base);
+  for (let k = 0; k < n * 6; k++) {
+    const x = Math.round(cx + (rnd() * 2 - 1) * rx), y = Math.round(cy + (rnd() * 2 - 1) * ry);
+    const i = (y * ctx.canvas.width + x) * 4;
+    if (x < 0 || y < 0 || x >= ctx.canvas.width || y >= ctx.canvas.height) continue;
+    if (dd[i] === br && dd[i + 1] === bg && dd[i + 2] === bb) { P(ctx, x, y, r.d); P(ctx, x + 1, y - 1, r.d); }
+  }
+  return blobs;
 }

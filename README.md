@@ -1,18 +1,30 @@
 # Fazenda Br
 
-Jogo de fazenda em pixel art com tema brasileiro, feito para rodar no navegador (PC e celular).
+Jogo de fazenda em pixel art com tema brasileiro, feito para jogar no navegador do celular (também funciona no PC).
 
 **Jogar:** https://lucassilvaleal00-ui.github.io/fazenda_br/
 
 ## Etapa 1 — Primavera
-- Mapa da fazenda (80 × 65 blocos) com casa, lagos, penhascos, estufa abandonada e terreno cheio de mato, pedras, galhos, tocos e árvores
+- Mapa da fazenda (80 × 65 blocos) com casa, lagos, penhascos e terreno cheio de mato, pedras, galhos, tocos e árvores
 - Jogador com animação nas 4 direções
-- Controles de teclado, mouse e toque (controle virtual no celular)
+- Feito para celular: toque para andar e agir, ferramenta escolhida sozinha, segurar para repetir, zoom, tela cheia e salvamento ao sair do app
 - Ciclo do dia: das 6h às 2h, noite escurece, chuva rega a plantação, dormir salva o jogo
 - Mochila com 36 espaços e barra de atalhos com 12
 - Ferramentas: enxada, regador, machado, picareta e foice
 - Cultivos da primavera: alface, cenoura, batata-doce, couve, mandioca, feijão, morango e margarida
 - Árvores: ipê-amarelo, jequitibá e araucária (nascem de sementes) e as frutíferas jabuticabeira e cajueiro
+
+## Controles no celular
+| Ação | Como |
+|---|---|
+| Andar | Toque num lugar do mapa, ou use o controle redondo |
+| Usar ferramenta | Toque no quadrado ao lado do personagem, ou no botão verde Usar (segure para repetir) |
+| Colher, plantar, dormir, ler | Botão amarelo Ação, ou toque na coisa ao lado |
+| Escolher item | Toque na barra de baixo; arraste para o lado para ver mais |
+| Mochila | Botão Mochila |
+| Zoom, som, tela cheia | Menu ☰ |
+
+Dica: no navegador do celular, use "Adicionar à tela inicial" para abrir o jogo como um app.
 
 ## Controles (PC)
 | Ação | Tecla |
@@ -40,6 +52,6 @@ O jogo publicado é um único arquivo, `index.html`. Ele é montado a partir da 
 Depois de mudar algo em `src/`, rode `python3 build.py` para gerar o `index.html` de novo.
 
 ## Créditos
-- Desenhos, sons e código: originais, feitos para a Fazenda Br.
+- Desenhos, sons e código: originais, feitos para a Fazenda Br (sprites desenhados com a skill pixel-art-jogo-fazenda).
 - Fonte VT323 (The VT323 Project Authors), licença SIL Open Font License 1.1 — veja `FONT-LICENSE.txt`.
 - Inspirado no ritmo de jogos de fazenda como Stardew Valley; não usa arte, dados nem código desse jogo.

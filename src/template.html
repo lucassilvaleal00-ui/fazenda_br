@@ -2,166 +2,185 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#2e6427">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Fazenda Br">
 <title>Fazenda Br</title>
-<meta name="claude:search" content="Jogo de fazenda em pixel art com tema brasileiro, feito para o navegador. O jogador limpa o terreno, ara a terra, planta e rega cultivos da primavera como alface, couve, mandioca e morango, corta árvores e dorme para passar o dia. Visual de jogo de fazenda aconchegante visto de cima, com casa de telhado colonial, lagos e ipês-amarelos.">
+<meta name="claude:search" content="Jogo de fazenda em pixel art com tema brasileiro, feito para jogar no celular. O jogador toca na tela para andar, limpa o terreno, ara a terra, planta e rega cultivos da primavera como alface, couve, mandioca e morango, corta árvores e dorme para passar o dia. Visual de jogo de fazenda aconchegante visto de cima, com casa de telhado colonial, lagos e ipês-amarelos.">
 <style>
 @font-face { font-family: VT323; src: url(data:font/woff2;base64,/*__FONT__*/) format('woff2'); font-display: block; }
-:root { --wood: #6b3d1d; --wood2: #a5602c; --paper: #f6dcae; --paper2: #ebc98d; --ink: #3a2413; }
+:root { --wood: #6b3d1d; --wood2: #a5602c; --paper: #f6dcae; --paper2: #ebc98d; --ink: #3a2413;
+  --st: env(safe-area-inset-top, 0px); --sb: env(safe-area-inset-bottom, 0px); --sl: env(safe-area-inset-left, 0px); --sr: env(safe-area-inset-right, 0px);
+  --slot: 52px; --bar: calc(var(--slot) + 18px); }
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
-html, body { margin: 0; height: 100%; overflow: hidden; background: #22501e; font-family: VT323, 'Courier New', monospace; color: var(--ink); user-select: none; -webkit-user-select: none; touch-action: none; }
+html, body { margin: 0; height: 100%; overflow: hidden; overscroll-behavior: none; background: #22501e; font-family: VT323, 'Courier New', monospace; color: var(--ink); user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; touch-action: none; }
 canvas#game { display: block; position: fixed; inset: 0; image-rendering: pixelated; }
-.panel { background: var(--paper); border: 3px solid var(--wood); box-shadow: inset 0 0 0 2px var(--wood2), 0 3px 0 rgba(0,0,0,.35); border-radius: 4px; }
-.hud { position: fixed; z-index: 5; display: none; }
-body.playing .hud { display: block; }
-
-/* relógio */
-#clock { top: 10px; right: 10px; width: 150px; padding: 6px 10px 5px; font-size: 22px; line-height: 1; text-align: right; }
-#clock .row { display: flex; align-items: center; justify-content: space-between; gap: 6px; margin: 2px 0; }
-#clock img { width: 24px; height: 24px; image-rendering: pixelated; }
-#c-time { font-size: 30px; }
-#clock .money { border-top: 2px solid var(--paper2); padding-top: 4px; margin-top: 4px; color: #6b4a00; }
-
-/* menu */
-#topleft { top: 10px; left: 10px; display: none; gap: 6px; }
-body.playing #topleft { display: flex; }
-#topleft button { font: inherit; font-size: 22px; width: 42px; height: 42px; padding: 0; cursor: pointer; }
-
-/* energia e água */
-#bars { right: 10px; bottom: 10px; display: none; gap: 6px; align-items: flex-end; }
-body.playing #bars { display: flex; }
-.bar { width: 26px; height: 150px; padding: 3px; display: flex; flex-direction: column; align-items: center; }
-.bar .lbl { font-size: 18px; line-height: 18px; }
-.bar .track { flex: 1; width: 12px; background: #3a2413; position: relative; border-radius: 2px; overflow: hidden; }
-.bar .fill { position: absolute; left: 0; right: 0; bottom: 0; transition: height .2s; }
-#water.bar { height: 100px; }
-#water-fill { background: #3d9be0; }
-
-/* barra de atalhos */
-#hotbarwrap { left: 50%; bottom: 8px; transform: translateX(-50%); text-align: center; }
-#selname { font-size: 22px; color: #fff6d8; text-shadow: 0 2px 0 #2a1a12, 0 0 4px #2a1a12; min-height: 22px; margin-bottom: 3px; }
-#hotbar { display: flex; gap: 3px; padding: 5px; }
-.slot { width: 50px; height: 50px; background: var(--paper2); border: 2px solid #b8854a; border-radius: 3px; position: relative; cursor: pointer; display: flex; align-items: center; justify-content: center; }
-.slot img { width: 40px; height: 40px; image-rendering: pixelated; pointer-events: none; }
-.slot .n { position: absolute; right: 2px; bottom: -2px; font-size: 20px; color: #fff; text-shadow: 1px 1px 0 #2a1a12, -1px -1px 0 #2a1a12, 1px -1px 0 #2a1a12, -1px 1px 0 #2a1a12; }
-.slot .key { position: absolute; left: 3px; top: -1px; font-size: 15px; color: #8a5a2a; }
-.slot.sel { border-color: #d8262a; box-shadow: 0 0 0 2px #d8262a; background: #fbe6bd; }
-.slot.pick { background: #ffe58a; border-color: #e0a100; }
-
-#toasts { position: fixed; left: 50%; bottom: 110px; transform: translateX(-50%); z-index: 6; display: flex; flex-direction: column; align-items: center; gap: 4px; pointer-events: none; }
-.toast { background: rgba(58,36,19,.9); color: #fff6d8; padding: 4px 12px; border-radius: 4px; font-size: 21px; transition: opacity .5s; white-space: nowrap; }
-.toast.out { opacity: 0; }
-
-/* janelas */
-.modal { position: fixed; inset: 0; z-index: 20; display: none; align-items: center; justify-content: center; background: rgba(20,12,6,.35); }
-.modal.show { display: flex; }
-#dialog .panel { max-width: min(520px, 92vw); padding: 16px 20px; font-size: 23px; line-height: 1.15; text-align: center; }
-#dialog .big { font-size: 32px; margin-bottom: 8px; color: #7a2e12; }
-#dialog small { font-size: 19px; color: #7a5a3a; }
-#dlg-btns { margin-top: 14px; display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; }
-button { font-family: inherit; font-size: 23px; color: #fff6d8; background: #3f8f3a; border: 3px solid #23561f; border-radius: 4px; padding: 4px 16px; cursor: pointer; box-shadow: 0 3px 0 #23561f; }
+.panel { background: var(--paper); border: 3px solid var(--wood); box-shadow: inset 0 0 0 2px var(--wood2), 0 3px 0 rgba(0,0,0,.35); border-radius: 5px; }
+.hud { display: none !important; }
+body.playing .hud { display: flex !important; }
+button { font-family: inherit; font-size: 24px; color: #fff6d8; background: #3f8f3a; border: 3px solid #23561f; border-radius: 6px; padding: 6px 18px; min-height: 48px; cursor: pointer; box-shadow: 0 3px 0 #23561f; touch-action: manipulation; }
 button:active { transform: translateY(2px); box-shadow: 0 1px 0 #23561f; }
 button.sec { background: #a5602c; border-color: var(--wood); box-shadow: 0 3px 0 var(--wood); }
-#topleft button { background: var(--paper); color: var(--ink); border-color: var(--wood); box-shadow: 0 3px 0 rgba(0,0,0,.35); }
-table.help { margin: 8px auto; border-collapse: collapse; text-align: left; font-size: 21px; }
-table.help td { padding: 2px 8px; border-bottom: 1px solid var(--paper2); }
-table.help td:first-child { color: #7a2e12; }
-
-#inv .panel { padding: 12px; width: min(700px, 96vw); }
-#inv h2 { margin: 0 0 8px; font-weight: normal; font-size: 30px; color: #7a2e12; display: flex; justify-content: space-between; align-items: center; }
-#inv h2 span { display: flex; gap: 8px; }
-#inv h2 button { font-size: 20px; padding: 2px 10px; }
-#invgrid { display: grid; grid-template-columns: repeat(12, 1fr); gap: 3px; }
-#invgrid .slot { width: auto; aspect-ratio: 1; height: auto; }
-#invgrid .slot:nth-child(-n+12) { background: #f3d8a2; }
-#invgrid .slot img { width: 80%; height: 80%; }
-#inv-info { margin-top: 10px; min-height: 64px; font-size: 21px; display: flex; gap: 10px; align-items: flex-start; background: var(--paper2); padding: 6px 8px; border-radius: 3px; }
-#inv-info img { width: 48px; height: 48px; image-rendering: pixelated; }
-.muted { color: #8a6a4a; }
-
-/* tela inicial */
-#title { position: fixed; inset: 0; z-index: 15; display: none; align-items: center; justify-content: center; flex-direction: column; background: radial-gradient(ellipse at center, rgba(0,0,0,.05), rgba(0,0,0,.45)); }
-#title.show { display: flex; }
-#logo { font-size: clamp(64px, 14vw, 140px); line-height: .9; color: #ffd23f; text-shadow: 0 5px 0 #a3501a, 0 9px 0 #5a2a0e, 0 0 24px rgba(0,0,0,.5); letter-spacing: 2px; }
-#logo span { color: #4fc23a; text-shadow: 0 5px 0 #1f6b1a, 0 9px 0 #12400f, 0 0 24px rgba(0,0,0,.5); }
-#subtitle { font-size: 26px; color: #fff6d8; text-shadow: 0 2px 0 #2a1a12; margin: 14px 0 26px; }
-#title .btns { display: flex; flex-direction: column; gap: 12px; min-width: 240px; }
-#title button { font-size: 30px; padding: 8px 20px; }
-#credit { position: absolute; bottom: 10px; font-size: 18px; color: #fff6d8; opacity: .8; text-shadow: 0 1px 0 #000; }
-
-#fade { position: fixed; inset: 0; background: #0b0a18; opacity: 0; pointer-events: none; transition: opacity .6s; z-index: 30; }
-#fade.on { opacity: 1; }
-
-/* controles de toque */
-#touch { display: none; }
-body.touch.playing #touch { display: block; }
-#joy { position: fixed; left: 18px; bottom: 26px; width: 130px; height: 130px; border-radius: 50%; background: rgba(255,246,216,.18); border: 3px solid rgba(255,246,216,.45); z-index: 6; }
-#knob { position: absolute; left: 50%; top: 50%; width: 56px; height: 56px; margin: -28px; border-radius: 50%; background: rgba(255,246,216,.7); border: 3px solid rgba(58,36,19,.5); }
-.tb { position: fixed; z-index: 6; width: 70px; height: 70px; border-radius: 50%; font-family: inherit; font-size: 20px; color: #fff; display: flex; align-items: center; justify-content: center; border: 3px solid rgba(0,0,0,.35); text-shadow: 0 1px 0 #000; }
-#b-use { right: 88px; bottom: 30px; width: 76px; height: 76px; background: rgba(63,143,58,.85); }
-#b-act { right: 168px; bottom: 84px; background: rgba(224,160,30,.9); }
-#b-inv { right: 96px; bottom: 120px; width: 54px; height: 54px; background: rgba(165,96,44,.9); font-size: 26px; }
-body.touch #toasts { bottom: 180px; }
-
-@media (max-width: 760px), (max-height: 520px) {
-  .slot { width: 30px; height: 30px; }
-  .slot img { width: 24px; height: 24px; }
-  .slot .key { display: none; }
-  .slot .n { font-size: 15px; }
-  #hotbar { gap: 1px; padding: 3px; }
-  #selname { font-size: 18px; }
-  #clock { width: 118px; font-size: 18px; padding: 4px 8px; }
-  #clock img { width: 18px; height: 18px; }
-  #c-time { font-size: 24px; }
-  .bar { height: 110px; width: 22px; } #water.bar { height: 76px; }
-  #invgrid { grid-template-columns: repeat(6, 1fr); }
-  #dialog .panel { font-size: 20px; }
-}
-@media (max-width: 760px) and (orientation: portrait) {
-  body.touch #hotbarwrap { bottom: auto; top: 58px; left: 8px; transform: none; text-align: left; display: flex; flex-direction: column-reverse; }
-  body.touch #hotbar { flex-wrap: wrap; width: 200px; }
-}
+button:focus-visible { outline: 3px solid #ffd23f; outline-offset: 2px; }
 </style>
 </head>
 <body>
 <canvas id="game"></canvas>
 
-<div id="topleft" class="hud">
-  <button id="btn-menu" class="panel" title="Menu (Esc)">☰</button>
-  <button id="btn-mute" class="panel" title="Som">🔊</button>
+<style>
+/* barra de cima: menu e relógio */
+#topbar { position: fixed; z-index: 5; top: calc(var(--st) + 8px); left: calc(var(--sl) + 8px); right: calc(var(--sr) + 8px); justify-content: space-between; align-items: flex-start; pointer-events: none; }
+#topbar > * { pointer-events: auto; }
+#btn-menu { width: 52px; height: 52px; padding: 0; font-size: 30px; background: var(--paper); color: var(--ink); border-color: var(--wood); box-shadow: inset 0 0 0 2px var(--wood2), 0 3px 0 rgba(0,0,0,.35); }
+#clock { width: 168px; padding: 5px 9px 7px; font-size: 22px; line-height: 1; }
+#clock .row { display: flex; align-items: center; justify-content: space-between; gap: 4px; }
+#clock img { width: 22px; height: 22px; image-rendering: pixelated; }
+#c-time { font-size: 30px; }
+#clock .row2 { margin-top: 3px; padding-top: 3px; border-top: 2px solid var(--paper2); color: #6b4a00; }
+#clock .meters { margin-top: 5px; display: grid; grid-template-columns: auto 1fr; gap: 3px 5px; align-items: center; font-size: 17px; }
+.meter { height: 10px; background: #3a2413; border-radius: 2px; overflow: hidden; }
+.meter i { display: block; height: 100%; width: 100%; transition: width .2s; }
+#water-fill { background: #3d9be0; }
+</style>
+<div id="topbar" class="hud">
+  <button id="btn-menu" aria-label="Menu">☰</button>
+  <div id="clock" class="panel">
+    <div class="row"><span id="c-day">Seg. 1</span><img id="ico-sun" alt=""><span id="c-time">6:00</span></div>
+    <div class="row row2"><span id="c-season">Primavera</span><span><img id="ico-coin" alt="" style="vertical-align:-4px"> <span id="c-money">500</span></span></div>
+    <div class="meters"><span>E</span><div class="meter" id="energy"><i id="energy-fill"></i></div><span>A</span><div class="meter" id="water"><i id="water-fill"></i></div></div>
+  </div>
 </div>
-<div id="clock" class="hud panel">
-  <div class="row"><span id="c-day">Seg. 1</span></div>
-  <div class="row"><img id="ico-sun" alt=""><span id="c-season">Primavera</span></div>
-  <div class="row"><span></span><span id="c-time">6:00</span></div>
-  <div class="row money"><img id="ico-coin" alt=""><span id="c-money">500</span></div>
-</div>
-<div id="bars" class="hud">
-  <div id="water" class="bar panel"><div class="track"><div id="water-fill" class="fill"></div></div><div class="lbl">A</div></div>
-  <div id="energy" class="bar panel"><div class="track"><div id="energy-fill" class="fill"></div></div><div class="lbl">E</div></div>
-</div>
-<div id="hotbarwrap" class="hud">
+
+<style>
+/* barra de itens embaixo, deslizável */
+#bottom { position: fixed; z-index: 5; left: 0; right: 0; bottom: calc(var(--sb) + 6px); flex-direction: column; align-items: center; pointer-events: none; }
+#selname { font-size: 23px; color: #fff6d8; text-shadow: 0 2px 0 #2a1a12, 0 0 4px #2a1a12; min-height: 24px; margin-bottom: 2px; }
+#hotrow { display: flex; align-items: stretch; gap: 6px; max-width: calc(100vw - 16px - var(--sl) - var(--sr)); pointer-events: auto; }
+#hotbar { display: flex; gap: 4px; padding: 6px; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; touch-action: pan-x; min-width: 0; }
+#hotbar::-webkit-scrollbar { display: none; }
+#btn-bag { flex: none; width: calc(var(--slot) + 18px); padding: 0; font-size: 20px; line-height: 1; background: #a5602c; border-color: var(--wood); box-shadow: inset 0 0 0 2px #c97a42, 0 3px 0 rgba(0,0,0,.35); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; }
+#btn-bag img { width: 30px; height: 30px; image-rendering: pixelated; }
+.slot { flex: none; width: var(--slot); height: var(--slot); background: var(--paper2); border: 2px solid #b8854a; border-radius: 4px; position: relative; display: flex; align-items: center; justify-content: center; scroll-snap-align: start; cursor: pointer; }
+.slot img { width: 80%; height: 80%; image-rendering: pixelated; pointer-events: none; }
+.slot .n { position: absolute; right: 2px; bottom: -3px; font-size: 21px; color: #fff; text-shadow: 1px 1px 0 #2a1a12, -1px -1px 0 #2a1a12, 1px -1px 0 #2a1a12, -1px 1px 0 #2a1a12; }
+.slot.sel { border-color: #d8262a; box-shadow: 0 0 0 2px #d8262a; background: #fbe6bd; }
+.slot.pick { background: #ffe58a; border-color: #e0a100; }
+
+#toasts { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(var(--sb) + var(--bar) + 150px); z-index: 6; display: flex; flex-direction: column; align-items: center; gap: 4px; pointer-events: none; width: max-content; max-width: 88vw; }
+body:not(.touch) #toasts { bottom: calc(var(--sb) + var(--bar) + 40px); }
+.toast { background: rgba(58,36,19,.92); color: #fff6d8; padding: 5px 12px; border-radius: 5px; font-size: 22px; line-height: 1.05; text-align: center; transition: opacity .5s; }
+.toast.out { opacity: 0; }
+</style>
+<div id="bottom" class="hud">
   <div id="selname"></div>
-  <div id="hotbar" class="panel"></div>
+  <div id="hotrow">
+    <div id="hotbar" class="panel"></div>
+    <button id="btn-bag" aria-label="Mochila"><img id="ico-bag" alt="">Mochila</button>
+  </div>
 </div>
 <div id="toasts"></div>
 
+<style>
+/* controles de toque */
+#touch { display: none; }
+body.touch.playing #touch { display: block; }
+#joy { position: fixed; z-index: 6; left: calc(var(--sl) + 14px); bottom: calc(var(--sb) + var(--bar) + 30px); width: 124px; height: 124px; border-radius: 50%; background: rgba(255,246,216,.16); border: 3px solid rgba(255,246,216,.42); }
+#knob { position: absolute; left: 50%; top: 50%; width: 54px; height: 54px; margin: -27px; border-radius: 50%; background: rgba(255,246,216,.72); border: 3px solid rgba(58,36,19,.5); }
+.tb { position: fixed; z-index: 6; border-radius: 50%; font-size: 22px; color: #fff; display: flex; align-items: center; justify-content: center; border: 3px solid rgba(0,0,0,.35); text-shadow: 0 1px 0 #000; }
+#b-use { right: calc(var(--sr) + 16px); bottom: calc(var(--sb) + var(--bar) + 30px); width: 82px; height: 82px; background: rgba(63,143,58,.9); }
+#b-act { right: calc(var(--sr) + 106px); bottom: calc(var(--sb) + var(--bar) + 76px); width: 66px; height: 66px; background: rgba(224,160,30,.92); }
+.tb.on { filter: brightness(1.25); transform: scale(.94); }
+</style>
 <div id="touch">
   <div id="joy"><div id="knob"></div></div>
   <div id="b-use" class="tb">Usar</div>
   <div id="b-act" class="tb">Ação</div>
-  <div id="b-inv" class="tb">🎒</div>
 </div>
 
+<style>
+/* janelas */
+.modal { position: fixed; inset: 0; z-index: 20; display: none; align-items: center; justify-content: center; background: rgba(20,12,6,.42); padding: calc(var(--st) + 10px) calc(var(--sr) + 10px) calc(var(--sb) + 10px) calc(var(--sl) + 10px); }
+.modal.show { display: flex; }
+.modal > .panel { max-height: 100%; overflow-y: auto; touch-action: pan-y; }
+#dialog .panel { width: min(520px, 100%); padding: 16px 18px; font-size: 24px; line-height: 1.12; text-align: center; }
+.big { font-size: 34px; margin-bottom: 8px; color: #7a2e12; }
+#dialog small, #menu small { font-size: 20px; color: #7a5a3a; }
+#dlg-btns { margin-top: 14px; display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; }
+table.help { margin: 8px auto; border-collapse: collapse; text-align: left; font-size: 21px; }
+table.help td { padding: 3px 8px; border-bottom: 1px solid var(--paper2); vertical-align: top; }
+table.help td:first-child { color: #7a2e12; white-space: nowrap; }
+
+#menu .panel { width: min(420px, 100%); padding: 14px 16px; text-align: center; }
+#menu .list { display: flex; flex-direction: column; gap: 10px; margin-top: 6px; }
+#menu .opt { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 23px; background: var(--paper2); border-radius: 5px; padding: 4px 4px 4px 12px; }
+#menu .opt button { min-width: 120px; font-size: 21px; padding: 4px 10px; min-height: 44px; }
+#menu .zoom { display: flex; gap: 6px; }
+#menu .zoom button { min-width: 48px; padding: 0; }
+
+#inv .panel { width: min(640px, 100%); padding: 10px 12px 12px; }
+#inv h2 { margin: 0 0 6px; font-weight: normal; font-size: 32px; color: #7a2e12; display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+#inv h2 span { display: flex; gap: 8px; }
+#inv h2 button { font-size: 21px; padding: 2px 12px; min-height: 44px; }
+#inv .lbl { font-size: 19px; color: #8a6a4a; margin: 6px 2px 3px; }
+.grid { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 4px; }
+.grid .slot { width: auto; height: auto; aspect-ratio: 1; }
+#gridHot .slot { background: #f3d8a2; }
+#inv-info { margin-top: 10px; min-height: 76px; font-size: 21px; line-height: 1.05; display: flex; gap: 10px; align-items: flex-start; background: var(--paper2); padding: 8px; border-radius: 4px; }
+#inv-info img { width: 48px; height: 48px; image-rendering: pixelated; flex: none; }
+#inv-info button { margin-top: 6px; font-size: 20px; min-height: 40px; padding: 2px 12px; }
+.muted { color: #8a6a4a; }
+@media (min-width: 700px) { .grid { grid-template-columns: repeat(12, minmax(0, 1fr)); } }
+</style>
 <div id="inv" class="modal"><div class="panel">
   <h2>Mochila <span><button id="inv-sort" class="sec">Organizar</button><button id="inv-close">Fechar</button></span></h2>
-  <div id="invgrid"></div>
+  <div class="lbl">Barra de itens (aparece embaixo da tela)</div>
+  <div id="gridHot" class="grid"></div>
+  <div class="lbl">Guardados</div>
+  <div id="gridRest" class="grid"></div>
   <div id="inv-info"></div>
 </div></div>
 
 <div id="dialog" class="modal"><div class="panel"><div id="dlg-text"></div><div id="dlg-btns"></div></div></div>
 
+<div id="menu" class="modal"><div class="panel">
+  <div class="big">Pausado</div>
+  <small>O tempo fica parado com o menu aberto.</small>
+  <div class="list">
+    <button id="m-continue">Continuar</button>
+    <div class="opt">Zoom <span class="zoom"><button id="m-zout" class="sec" aria-label="Afastar">−</button><button id="m-zin" class="sec" aria-label="Aproximar">+</button></span></div>
+    <div class="opt">Trocar ferramenta sozinho <button id="m-auto" class="sec">Ligado</button></div>
+    <div class="opt">Som <button id="m-mute" class="sec">Ligado</button></div>
+    <div class="opt">Tela cheia <button id="m-full" class="sec">Ativar</button></div>
+    <button id="m-help" class="sec">Como jogar</button>
+    <button id="m-title" class="sec">Voltar ao início</button>
+  </div>
+</div></div>
+
+<style>
+/* tela inicial */
+#title { position: fixed; inset: 0; z-index: 15; display: none; align-items: center; justify-content: center; flex-direction: column; text-align: center; padding: 20px; background: radial-gradient(ellipse at center, rgba(0,0,0,.05), rgba(0,0,0,.5)); }
+#title.show { display: flex; }
+#logo { font-size: clamp(72px, 22vw, 150px); line-height: .85; color: #ffd23f; text-shadow: 0 5px 0 #a3501a, 0 9px 0 #5a2a0e, 0 0 24px rgba(0,0,0,.5); }
+#logo span { color: #4fc23a; text-shadow: 0 5px 0 #1f6b1a, 0 9px 0 #12400f, 0 0 24px rgba(0,0,0,.5); }
+#subtitle { font-size: 26px; color: #fff6d8; text-shadow: 0 2px 0 #2a1a12; margin: 16px 0 28px; }
+#title .btns { display: flex; flex-direction: column; gap: 14px; width: min(300px, 80vw); }
+#title button { font-size: 32px; padding: 10px 20px; min-height: 60px; }
+#credit { position: absolute; bottom: calc(var(--sb) + 10px); font-size: 19px; color: #fff6d8; opacity: .85; text-shadow: 0 1px 0 #000; }
+#fade { position: fixed; inset: 0; background: #0b0a18; opacity: 0; pointer-events: none; transition: opacity .6s; z-index: 30; }
+#fade.on { opacity: 1; }
+@media (max-height: 460px) {
+  :root { --slot: 44px; }
+  #clock { width: 150px; font-size: 19px; } #c-time { font-size: 25px; }
+  #joy { width: 108px; height: 108px; bottom: calc(var(--sb) + var(--bar) + 8px); }
+  #b-use { bottom: calc(var(--sb) + var(--bar) + 8px); width: 72px; height: 72px; }
+  #b-act { bottom: calc(var(--sb) + var(--bar) + 50px); right: calc(var(--sr) + 96px); width: 58px; height: 58px; }
+  #toasts, body:not(.touch) #toasts { bottom: auto; top: calc(var(--st) + 14px); }
+  #logo { font-size: 84px; } #subtitle { margin: 8px 0 14px; } #title button { min-height: 50px; font-size: 28px; }
+}
+</style>
 <div id="title">
   <div id="logo">Fazenda <span>Br</span></div>
   <div id="subtitle">Uma vida tranquila no campo</div>

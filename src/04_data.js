@@ -88,6 +88,5 @@ const DAYS_PT = ['Seg.', 'Ter.', 'Qua.', 'Qui.', 'Sex.', 'Sáb.', 'Dom.'];
 const SIGNS = {
   norte: 'Trilha do Morro — em breve.',
   leste: 'Vila Palmeiras — em breve.\n(Ali vai ficar o mercadinho de sementes.)',
-  sul: 'Mata do Riacho — em breve.',
-  estufa: 'Uma estufa abandonada. Quem sabe um dia ela volta a funcionar…'
+  sul: 'Mata do Riacho — em breve.'
 };

@@ -1,5 +1,9 @@
 // ===== Fazenda Br — desenho na tela =====
 let canvas, ctx, zoom = 3, dpr = 1, viewW = 0, viewH = 0;
+const ZOOM_TILES = [8, 10, 12, 15];
+let zoomLevel = 1;
+try { const z = parseInt(localStorage.getItem('fazendabr_zoom')); if (z >= 0 && z < ZOOM_TILES.length) zoomLevel = z; } catch (e) { }
+function setZoom(d) { zoomLevel = clamp(zoomLevel + d, 0, ZOOM_TILES.length - 1); try { localStorage.setItem('fazendabr_zoom', zoomLevel); } catch (e) { } resize(); }
 const cam = { x: 0, y: 0 };
 let groundCanvas = null, animT = 0;
 
@@ -8,16 +12,16 @@ function initCanvas() {
   ctx = canvas.getContext('2d');
   resize();
   window.addEventListener('resize', resize);
+  if (window.visualViewport) window.visualViewport.addEventListener('resize', resize);
 }
 function resize() {
   dpr = Math.min(window.devicePixelRatio || 1, 3);
   const w = window.innerWidth, h = window.innerHeight;
   canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr);
   canvas.style.width = w + 'px'; canvas.style.height = h + 'px';
-  // escala inteira em pixels reais: mostra ~22 a 28 blocos na largura do PC
-  const target = Math.max(Math.min(w / (16 * 24), h / (16 * 13.5)), Math.min(w, h) / (16 * 13));
-  zoom = Math.max(2, Math.floor(target * dpr)) / dpr;
-  if (zoom * dpr < 2) zoom = 2 / dpr;
+  // escala inteira em pixels reais; o zoom escolhe quantos blocos cabem no lado menor da tela
+  const tiles = ZOOM_TILES[zoomLevel];
+  zoom = Math.max(2, Math.floor(Math.min(w, h) * dpr / (16 * tiles))) / dpr;
   viewW = canvas.width / (zoom * dpr); viewH = canvas.height / (zoom * dpr);
 }
 
@@ -91,7 +95,8 @@ function render(dt) {
   const sc = zoom * dpr;
   // câmera segue o jogador
   cam.x = clamp(P1.x - viewW / 2, 0, MW * 16 - viewW);
-  cam.y = clamp(P1.y - 16 - viewH / 2, 0, MH * 16 - viewH);
+  const uiOff = UI.started ? 36 / zoom : 0; // a barra de itens cobre um pedaço de baixo da tela
+  cam.y = clamp(P1.y - 16 + uiOff - viewH / 2, 0, MH * 16 - viewH);
   if (MW * 16 < viewW) cam.x = (MW * 16 - viewW) / 2;
   const cx = Math.round(cam.x * sc) / sc, cy = Math.round(cam.y * sc) / sc;
   ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -119,6 +124,19 @@ function render(dt) {
     ctx.fillStyle = 'rgba(255,255,255,0.12)'; ctx.fillRect(tx * 16, ty * 16, 16, 16);
   }
 
+  // marca do toque
+  if (W.tapMark) {
+    W.tapMark.t += dt;
+    const m = W.tapMark, a = Math.max(0, 1 - m.t / 0.6);
+    if (a <= 0) W.tapMark = null;
+    else { ctx.strokeStyle = `rgba(255,246,216,${a})`; ctx.lineWidth = 1; ctx.beginPath(); ctx.ellipse(m.x * 16 + 8, m.y * 16 + 9, 5 + m.t * 6, 3 + m.t * 3, 0, 0, Math.PI * 2); ctx.stroke(); }
+  }
+  // caminho sendo seguido
+  if (PATH) {
+    ctx.fillStyle = 'rgba(255,246,216,0.5)';
+    for (let i = PATH.i; i < PATH.steps.length; i++) { const [sx, sy] = PATH.steps[i]; ctx.fillRect(sx * 16 + 7, sy * 16 + 8, 2, 2); }
+  }
+
   // lista de coisas para desenhar em ordem de profundidade
   const list = [];
   for (let y = y0; y <= y1; y++) for (let x = x0 - 1; x <= x1 + 1; x++) {
@@ -137,7 +155,6 @@ function render(dt) {
     else list.push({ z: d.y * 16 + 15, img: SPR.tree[d.kind], x: d.x * 16 - 16, y: d.y * 16 + 16 - 80, big: true });
   }
   list.push({ z: (HOUSE.y + HOUSE.h) * 16 - 1, img: SPR.house, x: HOUSE.x * 16, y: HOUSE.y * 16, house: true });
-  list.push({ z: (RUIN.y + RUIN.h) * 16 - 1, img: SPR.ruin, x: RUIN.x * 16, y: RUIN.y * 16 });
   if (UI.started) list.push({ z: P1.y, player: true });
   list.sort((a, b) => a.z - b.z);
 
@@ -149,6 +166,7 @@ function render(dt) {
     if (sh) { rot = Math.sin(animT * 40) * sh * (d.big ? 0.12 : 0.2); }
     let alpha = 1;
     if (d.big && d.z > P1.y && pr.x + pr.w > d.x + 6 && pr.x < d.x + 42 && pr.y < d.y + 58 && pr.y + pr.h > d.y + 4) alpha = 0.45;
+    if (d.big) { ctx.fillStyle = 'rgba(0,0,0,0.22)'; ctx.beginPath(); ctx.ellipse(d.x + 24, d.y + 78, 13, 3.5, 0, 0, Math.PI * 2); ctx.fill(); }
     ctx.globalAlpha = alpha;
     if (rot) {
       ctx.save(); ctx.translate(d.x + d.img.width / 2, d.y + d.img.height); ctx.rotate(rot);

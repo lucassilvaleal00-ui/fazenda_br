@@ -21,7 +21,7 @@ function newGameState(name) {
     v: 1, name: name || 'Fazenda Br', day: 1, year: 1, time: DAY_START, money: 500,
     energy: MAX_ENERGY, water: MAX_WATER, weather: 'sol', tomorrow: 'sol',
     inv, sel: 0, objs: m.objs, soil: new Map(),
-    px: SPAWN.x, py: SPAWN.y, dir: 'down', stats: { colheitas: 0 }
+    px: SPAWN.x, py: SPAWN.y, dir: 'down', stats: { colheitas: 0 }, autoTool: true
   };
 }
 function serialize() {
@@ -36,7 +36,9 @@ function loadGame() {
   try {
     const d = JSON.parse(localStorage.getItem(SAVE_KEY));
     if (!d || d.v !== 1) return null;
+    if (d.autoTool === undefined) d.autoTool = true;
     d.objs = new Map(d.objs); d.soil = new Map(d.soil);
+    for (const [k, o] of d.objs) if (o.t === 'sign' && o.text === 'estufa') d.objs.delete(k); // estufa removida na v2
     return d;
   } catch (e) { return null; }
 }
@@ -45,6 +47,7 @@ function loadGame() {
 const P1 = { x: 0, y: 0, dir: 'down', frame: 0, walkT: 0, moving: false, anim: null, shake: 0 };
 
 function startWorld(state) {
+  PATH = null; HOLD.on = false; HOLD.tile = null;
   const m = buildMap();
   W = { ground: m.ground, get: m.get, decor: m.decor, effects: [], texts: [], falling: [], shakes: new Map() };
   S = state;
@@ -79,7 +82,6 @@ function gain(id, n, tx, ty) {
 
 // ---------- terreno e colisão ----------
 function inHouse(tx, ty) { return tx >= HOUSE.x && tx < HOUSE.x + HOUSE.w && ty >= HOUSE.y && ty < HOUSE.y + HOUSE.h; }
-function inRuin(tx, ty) { return tx >= RUIN.x && tx < RUIN.x + RUIN.w && ty >= RUIN.y && ty < RUIN.y + RUIN.h; }
 function objBlocks(o) {
   if (!o) return false;
   if (o.t === 'tuft') return false;
@@ -90,7 +92,7 @@ function objBlocks(o) {
 function blocked(tx, ty) {
   if (tx < 0 || ty < 0 || tx >= MW || ty >= MH) return true;
   if (BLOCK_GROUND.has(W.get(tx, ty))) return true;
-  if (inHouse(tx, ty) || inRuin(tx, ty)) return true;
+  if (inHouse(tx, ty)) return true;
   if (objBlocks(S.objs.get(key(tx, ty)))) return true;
   const s = S.soil.get(key(tx, ty));
   if (s && s.crop && CROPS[s.crop.id].trellis && s.crop.days >= 1) return true;
@@ -146,21 +148,35 @@ function faceToward(tx, ty) {
 }
 
 // ---------- ações ----------
-function useTool() {
+function toolUseful(tool, tx, ty) {
+  const k = key(tx, ty), o = S.objs.get(k), s = S.soil.get(k);
+  if (o && o.t === 'tree' && o.stage <= 1) return true;
+  switch (tool) {
+    case 'hoe': return !s && tillable(tx, ty) && !inHouse(tx, ty) && (!o || o.t === 'tuft');
+    case 'can': return W.get(tx, ty) === G.WATER || (s && !s.wet && S.water > 0);
+    case 'axe': return !!o && ['twig', 'stump', 'treestump', 'tree', 'ftree'].includes(o.t);
+    case 'pick': return (!!o && (o.t === 'stone' || o.t === 'boulder')) || (s && !s.crop);
+    case 'scythe': return !!o && (o.t === 'weed' || o.t === 'tuft');
+  }
+  return false;
+}
+function useTool(repeat = false) {
   if (P1.anim || UI.modalOpen()) return;
   const it = selItem();
-  if (!it) return;
-  if (it.cat !== 'ferramenta') { interact(true); return; }
+  if (!it) { HOLD.on = false; return; }
+  if (it.cat !== 'ferramenta') { HOLD.on = false; if (!repeat) interact(true); return; }
   const tool = it.tool;
   const cost = TOOL_COST[tool];
-  if (cost && S.energy <= 0) { UI.toast('Você está exausto demais. Vá dormir!'); return; }
+  if (cost && S.energy <= 0) { HOLD.on = false; UI.toast('Você está exausto demais. Vá dormir!'); return; }
   const [tx, ty] = targetTile();
+  if (repeat && !toolUseful(tool, tx, ty)) { HOLD.on = false; return; }
   faceToward(tx, ty);
   P1.anim = { tool: it.id, t: 0, dur: 0.32, tx, ty, done: false };
   S.energy = Math.max(-15, S.energy - cost);
   UI.refreshStatus();
 }
 function applyTool(tool, tx, ty) {
+  buzz(10);
   const k = key(tx, ty);
   const o = S.objs.get(k);
   const soil = S.soil.get(k);
@@ -174,7 +190,7 @@ function applyTool(tool, tx, ty) {
   switch (tool) {
     case 'hoe': {
       if (soil) return;
-      if (!tillable(tx, ty) || inHouse(tx, ty) || inRuin(tx, ty)) { SFX.thud(); return; }
+      if (!tillable(tx, ty) || inHouse(tx, ty)) { SFX.thud(); return; }
       if (o && o.t !== 'tuft') { SFX.thud(); return; }
       if (o) S.objs.delete(k);
       S.soil.set(k, { wet: S.weather === 'chuva', crop: null });
@@ -284,14 +300,14 @@ function plantCrop(tx, ty, it) {
 }
 function plantTree(tx, ty, it) {
   const k = key(tx, ty);
-  if (!tillable(tx, ty) || S.objs.has(k) || S.soil.has(k) || inHouse(tx, ty) || inRuin(tx, ty)) { UI.toast('Não dá para plantar aqui.'); return; }
+  if (!tillable(tx, ty) || S.objs.has(k) || S.soil.has(k) || inHouse(tx, ty)) { UI.toast('Não dá para plantar aqui.'); return; }
   S.objs.set(k, { t: 'tree', kind: it.tree, stage: 0, hp: 10 });
   removeSel(1); SFX.plant();
 }
 function plantFruitTree(tx, ty, it) {
   for (let y = ty - 1; y <= ty + 1; y++) for (let x = tx - 1; x <= tx + 1; x++) {
     const kk = key(x, y), oo = S.objs.get(kk);
-    if (!tillable(x, y) || inHouse(x, y) || inRuin(x, y) || S.soil.has(kk) || (oo && oo.t !== 'tuft')) {
+    if (!tillable(x, y) || inHouse(x, y) || S.soil.has(kk) || (oo && oo.t !== 'tuft')) {
       UI.toast('A muda precisa de espaço livre em volta (3×3), sem terra arada.'); return;
     }
   }
@@ -306,7 +322,7 @@ function harvest(tx, ty, soil) {
   if (def.qty) n = def.qty[0] + ((Math.random() * (def.qty[1] - def.qty[0] + 1)) | 0);
   if (def.extra && Math.random() < def.extra) n++;
   if (!canAdd(def.harvest, n)) { UI.toast('A mochila está cheia!'); return; }
-  gain(def.harvest, n, tx, ty);
+  gain(def.harvest, n, tx, ty); buzz(25);
   S.stats.colheitas += n;
   if (def.regrow) soil.crop.days = def.total - def.regrow; else soil.crop = null;
   burst(tx * 16 + 8, ty * 16 + 6, COL.grassL, 8); SFX.harvest();
@@ -365,7 +381,7 @@ function newDay() {
   for (let i = 0; i < 8; i++) {
     const x = 3 + ((Math.random() * (MW - 6)) | 0), y = 8 + ((Math.random() * (MH - 12)) | 0);
     const k = key(x, y);
-    if (tillable(x, y) && !S.objs.has(k) && !S.soil.has(k) && !inHouse(x, y) && !inRuin(x, y) && !(x > 52 && y < 18)) S.objs.set(k, { t: 'weed', v: (Math.random() * 3) | 0 });
+    if (tillable(x, y) && !S.objs.has(k) && !S.soil.has(k) && !inHouse(x, y) && !(x > 52 && y < 18)) S.objs.set(k, { t: 'weed', v: (Math.random() * 3) | 0 });
   }
   S.day++;
   if (S.day > 28) { S.day = 1; S.year++; }
@@ -395,8 +411,14 @@ function update(dt) {
     }
     if (P1.anim.t >= P1.anim.dur) P1.anim = null;
   }
-  // movimento
-  const [mx, my] = INPUT.moveVec();
+  // segurar o botão Usar ou o dedo no quadrado repete a ferramenta
+  if (!P1.anim && !UI.modalOpen() && HOLD.on) {
+    if (HOLD.tile) smartAct(HOLD.tile[0], HOLD.tile[1], true); else useTool(true);
+  }
+  // movimento: joystick/teclado têm prioridade sobre o caminho tocado
+  let [mx, my] = INPUT.moveVec();
+  if (mx || my) PATH = null;
+  else if (PATH && !P1.anim && !UI.modalOpen()) [mx, my] = followPath(dt);
   P1.moving = !P1.anim && (mx || my) && !UI.modalOpen();
   if (P1.moving) {
     if (Math.abs(mx) > Math.abs(my)) P1.dir = mx > 0 ? 'right' : 'left'; else P1.dir = my > 0 ? 'down' : 'up';
@@ -414,3 +436,108 @@ function update(dt) {
   W.falling = W.falling.filter(f => f.t < 1.1);
   for (const [k, v] of W.shakes) { if (v - dt <= 0) W.shakes.delete(k); else W.shakes.set(k, v - dt); }
 }
+
+// ---------- toque: andar até o quadrado e agir ----------
+let PATH = null;
+const HOLD = { on: false, tile: null };
+function walkable(x, y) { return !blocked(x, y); }
+// busca em largura (4 direções) até um dos quadrados de destino
+function findPath(goals) {
+  const [sx, sy] = playerTile();
+  const goalSet = new Set(goals.map(([x, y]) => key(x, y)));
+  if (goalSet.has(key(sx, sy))) return [];
+  const prev = new Map([[key(sx, sy), null]]);
+  const q = [[sx, sy]];
+  for (let qi = 0; qi < q.length && qi < 6000; qi++) {
+    const [x, y] = q[qi];
+    for (const [dx, dy] of [[0, 1], [1, 0], [0, -1], [-1, 0]]) {
+      const nx = x + dx, ny = y + dy, k = key(nx, ny);
+      if (prev.has(k) || !walkable(nx, ny)) continue;
+      prev.set(k, key(x, y));
+      if (goalSet.has(k)) {
+        const path = []; let c = k;
+        while (c && c !== key(sx, sy)) { path.unshift(unkey(c)); c = prev.get(c); }
+        return path;
+      }
+      q.push([nx, ny]);
+    }
+  }
+  return null;
+}
+function hasAction(tx, ty) {
+  const k = key(tx, ty);
+  return S.objs.has(k) || S.soil.has(k) || W.get(tx, ty) === G.WATER || (tx === HOUSE.doorX && ty === HOUSE.doorY);
+}
+// toque num quadrado: perto = age; longe = anda até lá (e age se houver algo)
+function tapTile(tx, ty) {
+  if (tx < 0 || ty < 0 || tx >= MW || ty >= MH) return;
+  const [px, py] = playerTile();
+  const near = Math.abs(tx - px) <= 1 && Math.abs(ty - py) <= 1 && !(tx === px && ty === py);
+  W.tapMark = { x: tx, y: ty, t: 0 };
+  const it = selItem();
+  const useHere = hasAction(tx, ty) || (it && (it.cat !== 'ferramenta' || it.tool === 'hoe'));
+  if (near && useHere) { PATH = null; smartAct(tx, ty); return true; }
+  const act = hasAction(tx, ty) && !(tx === px && ty === py);
+  let goals;
+  if (walkable(tx, ty) && !act) goals = [[tx, ty]];
+  else {
+    goals = [[0, 1], [1, 0], [-1, 0], [0, -1], [1, 1], [-1, 1], [1, -1], [-1, -1]].map(([a, b]) => [tx + a, ty + b]).filter(([x, y]) => walkable(x, y));
+  }
+  const path = goals.length ? findPath(goals) : null;
+  if (!path) { UI.toast('Não dá para chegar aí.'); return false; }
+  PATH = { steps: path, i: 0, act: act ? [tx, ty] : null, stuck: 0, lastD: 1e9 };
+  if (!path.length && act) { PATH = null; smartAct(tx, ty); }
+  return false;
+}
+function followPath(dt) {
+  const p = PATH;
+  if (p.i >= p.steps.length) {
+    const act = p.act; PATH = null;
+    if (act) smartAct(act[0], act[1]);
+    return [0, 0];
+  }
+  const [nx, ny] = p.steps[p.i];
+  const gx = nx * 16 + 8, gy = ny * 16 + 11;
+  const dx = gx - P1.x, dy = gy - P1.y, d = Math.hypot(dx, dy);
+  if (d < 2.5) { p.i++; p.lastD = 1e9; p.stuck = 0; return followPath(dt); }
+  if (d >= p.lastD - 0.05) { p.stuck += dt; if (p.stuck > 0.6) { PATH = null; return [0, 0]; } } else p.stuck = 0;
+  p.lastD = d;
+  return [dx / d, dy / d];
+}
+// escolhe a ferramenta certa para o que está no quadrado
+function autoTool(tx, ty) {
+  if (!S.autoTool) return;
+  const it = selItem();
+  if (it && it.cat !== 'ferramenta') return;
+  const k = key(tx, ty), o = S.objs.get(k), s = S.soil.get(k);
+  let want = null;
+  if (o) {
+    if (o.t === 'weed' || o.t === 'tuft') want = 'scythe';
+    else if (o.t === 'stone' || o.t === 'boulder') want = 'pick';
+    else if (o.t === 'twig' || o.t === 'stump' || o.t === 'treestump' || (o.t === 'tree' && o.stage >= 2 && o.stage < 4)) want = 'axe';
+  } else if (W.get(tx, ty) === G.WATER) want = 'can';
+  else if (s) { if (!s.wet && (s.crop || (it && it.tool === 'hoe'))) want = 'can'; }
+  if (!want || (it && it.tool === want)) return;
+  const idx = S.inv.findIndex((sl, i) => i < HOTBAR && sl && ITEMS[sl.id].tool === want);
+  if (idx >= 0) { S.sel = idx; UI.refreshHotbar(); }
+}
+// ação inteligente: colhe, abre, planta ou usa a ferramenta certa
+function smartAct(tx, ty, repeat = false) {
+  if (P1.anim || UI.modalOpen()) return;
+  mouseTile = [tx, ty]; lastInput = 'mouse';
+  const k = key(tx, ty), s = S.soil.get(k), o = S.objs.get(k);
+  let it = selItem();
+  const ready = s && s.crop && s.crop.days >= CROPS[s.crop.id].total;
+  const special = (tx === HOUSE.doorX && ty === HOUSE.doorY) || (o && (o.t === 'sign' || (o.t === 'ftree' && o.fruit > 0)));
+  if (!repeat && (ready || special)) { interact(); HOLD.on = false; return; }
+  if (!repeat && o && o.t === 'tree' && o.stage === 4 && !(it && it.tool === 'axe')) { interact(); return; }
+  if (it && it.cat !== 'ferramenta') {
+    if (repeat) return;
+    // semente em terra ainda não arada: troca para a enxada
+    if (it.cat === 'semente' && !s && S.autoTool && tillable(tx, ty) && !o) { const h = S.inv.findIndex((sl, i) => i < HOTBAR && sl && sl.id === 'enxada'); if (h >= 0) { UI.toast('Primeiro prepare a terra com a enxada.'); } }
+    interact(); return;
+  }
+  if (!repeat) autoTool(tx, ty);
+  useTool(repeat);
+}
+function buzz(ms = 12) { try { if (S && S.vibrate !== false && navigator.vibrate) navigator.vibrate(ms); } catch (e) { } }

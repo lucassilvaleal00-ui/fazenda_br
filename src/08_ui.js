@@ -39,81 +39,90 @@ const SFX = {
   sleep: () => { [392, 330, 262].forEach((f, i) => tone(f, .25, 'triangle', .05, 0, i * .18)); }
 };
 
-// ---------- interface ----------
+// ---------- interface (pensada para celular) ----------
 const iconCache = {};
 function iconURL(id) {
   if (!iconCache[id]) iconCache[id] = SPR.icon[id] ? SPR.icon[id].toDataURL() : '';
   return iconCache[id];
 }
+function makeSlot(i, onTap) {
+  const d = document.createElement('div'); d.className = 'slot'; d.dataset.i = i;
+  d.innerHTML = '<img alt=""><span class="n"></span>';
+  // toque curto seleciona; arrastar a barra para o lado não seleciona
+  let sx = 0, sy = 0, moved = false;
+  d.addEventListener('pointerdown', e => { sx = e.clientX; sy = e.clientY; moved = false; });
+  d.addEventListener('pointermove', e => { if (Math.hypot(e.clientX - sx, e.clientY - sy) > 10) moved = true; });
+  d.addEventListener('pointerup', e => { if (!moved) { e.preventDefault(); onTap(i); } });
+  return d;
+}
+function paintSlot(el, s) {
+  const img = el.querySelector('img'); img.src = s ? iconURL(s.id) : ''; img.style.visibility = s ? 'visible' : 'hidden';
+  el.querySelector('.n').textContent = s && s.n > 1 ? s.n : '';
+}
 const UI = {
   started: false, paused: false, modal: null, invPick: -1,
   modalOpen() { return !!this.modal; },
   init() {
-    // ícones pequenos da interface
-    SPR.icon._sol = sprite(16, 16, c => { E(c, 8, 8, 4, 4, '#ffd23f'); for (let a = 0; a < 8; a++) P(c, 8 + Math.cos(a * Math.PI / 4) * 6.5, 8 + Math.sin(a * Math.PI / 4) * 6.5, '#ffb627'); E(c, 7, 7, 2, 2, '#fff0a0'); });
-    SPR.icon._chuva = sprite(16, 16, c => { E(c, 6, 6, 4, 3, '#c9d6e3'); E(c, 10, 6, 4, 3.5, '#c9d6e3'); R(c, 3, 6, 11, 3, '#c9d6e3'); [[4, 11], [8, 12], [12, 11], [6, 14], [10, 14]].forEach(([x, y]) => R(c, x, y, 1, 2, '#4f9fe8')); });
-    SPR.icon._moeda = sprite(16, 16, c => { E(c, 8, 8, 5, 5, '#f1c232'); E(c, 8, 8, 3, 3, '#ffd966'); R(c, 7, 6, 2, 4, '#c99a1a'); });
-    SPR.icon._flor = sprite(16, 16, c => { for (let a = 0; a < 5; a++) E(c, 8 + Math.cos(a * 1.257) * 3.5, 8 + Math.sin(a * 1.257) * 3.5, 2.2, 2.2, '#f48fb1'); E(c, 8, 8, 2, 2, '#ffd23f'); });
-    // barra de atalhos
+    SPR.icon._sol = sprite(16, 16, c => { blob(c, 8, 8, 4, 4, RP.yellow); for (let a = 0; a < 8; a++) P(c, 8 + Math.cos(a * Math.PI / 4) * 6.5, 8 + Math.sin(a * Math.PI / 4) * 6.5, RP.orange.base); });
+    SPR.icon._chuva = sprite(16, 16, c => { blob(c, 6, 6, 4, 3, RP.cobble, false); blob(c, 10, 6, 4, 3.5, RP.cobble); [[4, 11], [8, 12], [12, 11], [6, 14], [10, 14]].forEach(([x, y]) => R(c, x, y, 1, 2, RP.water.l)); });
+    SPR.icon._moeda = sprite(16, 16, c => { blob(c, 8, 8, 5, 5, RP.yellow); R(c, 7, 6, 2, 4, RP.yellow.d); });
+    SPR.icon._mochila = sprite(16, 16, c => {
+      const b = RP.wood; R(c, 3, 5, 10, 10, b.base); R(c, 3, 5, 2, 10, b.l); R(c, 11, 5, 2, 10, b.d);
+      R(c, 4, 3, 8, 3, b.d); R(c, 6, 1, 4, 3, b.dd); R(c, 7, 2, 2, 1, b.l);
+      R(c, 4, 9, 8, 4, RP.terracota.base); R(c, 4, 9, 8, 1, RP.terracota.l); R(c, 7, 10, 2, 2, RP.yellow.base);
+    });
     const hb = $('hotbar');
-    for (let i = 0; i < HOTBAR; i++) {
-      const d = document.createElement('div'); d.className = 'slot'; d.dataset.i = i;
-      d.innerHTML = `<span class="key">${i < 9 ? i + 1 : i === 9 ? 0 : i === 10 ? '-' : '='}</span><img alt=""><span class="n"></span>`;
-      d.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); S.sel = i; SFX.ui(); UI.refreshHotbar(); });
-      hb.appendChild(d);
-    }
-    const grid = $('invgrid');
-    for (let i = 0; i < INV_SIZE; i++) {
-      const d = document.createElement('div'); d.className = 'slot'; d.dataset.i = i;
-      d.innerHTML = `<img alt=""><span class="n"></span>`;
-      d.addEventListener('pointerdown', e => { e.preventDefault(); UI.invClick(i); });
-      d.addEventListener('pointerenter', () => UI.invInfo(i));
-      grid.appendChild(d);
-    }
+    for (let i = 0; i < HOTBAR; i++) hb.appendChild(makeSlot(i, i => { S.sel = i; SFX.ui(); buzz(8); UI.refreshHotbar(); }));
+    for (let i = 0; i < INV_SIZE; i++) (i < HOTBAR ? $('gridHot') : $('gridRest')).appendChild(makeSlot(i, i => UI.invClick(i)));
     $('btn-menu').addEventListener('click', () => UI.openMenu());
-    $('btn-mute').addEventListener('click', () => { muted = !muted; try { localStorage.setItem('fazendabr_mudo', muted ? '1' : '0'); } catch (e) { } UI.refreshMute(); });
+    $('btn-bag').addEventListener('click', () => UI.openInv());
     $('inv-close').addEventListener('click', () => UI.closeInv());
     $('inv-sort').addEventListener('click', () => UI.sortInv());
-    $('ico-sun').src = iconURL('_sol'); $('ico-coin').src = iconURL('_moeda');
-    this.refreshMute();
+    $('m-continue').addEventListener('click', () => UI.closeMenu());
+    $('m-zin').addEventListener('click', () => { setZoom(-1); SFX.ui(); });
+    $('m-zout').addEventListener('click', () => { setZoom(1); SFX.ui(); });
+    $('m-auto').addEventListener('click', () => { S.autoTool = !S.autoTool; SFX.ui(); UI.refreshMenu(); });
+    $('m-mute').addEventListener('click', () => { muted = !muted; try { localStorage.setItem('fazendabr_mudo', muted ? '1' : '0'); } catch (e) { } UI.refreshMenu(); SFX.ui(); });
+    $('m-full').addEventListener('click', () => {
+      try {
+        if (document.fullscreenElement) document.exitFullscreen();
+        else (document.documentElement.requestFullscreen || document.documentElement.webkitRequestFullscreen).call(document.documentElement).catch(() => UI.toast('Este navegador não deixa usar tela cheia.'));
+      } catch (e) { UI.toast('Este navegador não deixa usar tela cheia.'); }
+      setTimeout(() => UI.refreshMenu(), 300);
+    });
+    $('m-help').addEventListener('click', () => { UI.closeMenu(); UI.help(); });
+    $('m-title').addEventListener('click', () => { UI.closeMenu(); UI.confirmTitle(); });
+    $('ico-sun').src = iconURL('_sol'); $('ico-coin').src = iconURL('_moeda'); $('ico-bag').src = iconURL('_mochila');
   },
-  refreshMute() { $('btn-mute').textContent = muted ? '🔇' : '🔊'; },
   refreshHotbar() {
     const slots = $('hotbar').children;
-    for (let i = 0; i < HOTBAR; i++) {
-      const s = S.inv[i], el = slots[i];
-      el.classList.toggle('sel', i === S.sel);
-      const img = el.querySelector('img'); img.src = s ? iconURL(s.id) : ''; img.style.visibility = s ? 'visible' : 'hidden';
-      el.querySelector('.n').textContent = s && s.n > 1 ? s.n : '';
-      el.title = s ? ITEMS[s.id].name : '';
-    }
+    for (let i = 0; i < HOTBAR; i++) { paintSlot(slots[i], S.inv[i]); slots[i].classList.toggle('sel', i === S.sel); }
     const it = selItem();
     $('selname').textContent = it ? it.name : '';
+    const sel = slots[S.sel]; if (sel && sel.scrollIntoView) sel.scrollIntoView({ block: 'nearest', inline: 'nearest' });
     if (this.modal === 'inv') this.drawInv();
   },
   refreshStatus() {
     const wd = DAYS_PT[(S.day - 1) % 7];
     $('c-day').textContent = `${wd} ${S.day}`;
-    $('c-season').textContent = 'Primavera';
+    $('c-season').textContent = S.year > 1 ? `Primavera · Ano ${S.year}` : 'Primavera';
     $('ico-sun').src = iconURL(S.weather === 'chuva' ? '_chuva' : '_sol');
     const t = Math.floor(S.time / 10) * 10, h = Math.floor(t / 60) % 24, m = t % 60;
     $('c-time').textContent = `${h}:${String(m).padStart(2, '0')}`;
     $('c-money').textContent = S.money.toLocaleString('pt-BR');
     const e = clamp(S.energy / MAX_ENERGY, 0, 1);
-    $('energy-fill').style.height = (e * 100) + '%';
+    $('energy-fill').style.width = (e * 100) + '%';
     $('energy-fill').style.background = e > .5 ? '#5fc23c' : e > .2 ? '#f2b53a' : '#e2483b';
-    $('water-fill').style.height = (S.water / MAX_WATER * 100) + '%';
-    $('energy').title = `Energia ${Math.max(0, Math.round(S.energy))}/${MAX_ENERGY}`;
-    $('water').title = `Água no regador ${S.water}/${MAX_WATER}`;
+    $('water-fill').style.width = (S.water / MAX_WATER * 100) + '%';
   },
   toast(msg) {
     const t = document.createElement('div'); t.className = 'toast'; t.textContent = msg;
     const box = $('toasts'); box.appendChild(t);
-    while (box.children.length > 3) box.firstChild.remove();
+    while (box.children.length > 2) box.firstChild.remove();
     setTimeout(() => t.classList.add('out'), 2600); setTimeout(() => t.remove(), 3100);
   },
   dialog(html, buttons) {
-    this.modal = 'dialog';
+    this.modal = 'dialog'; HOLD.on = false;
     $('dlg-text').innerHTML = html;
     const b = $('dlg-btns'); b.innerHTML = '';
     for (const [label, fn, cls] of buttons) {
@@ -122,7 +131,6 @@ const UI = {
       b.appendChild(btn);
     }
     $('dialog').classList.add('show');
-    setTimeout(() => { const f = b.querySelector('button'); f && f.focus(); }, 30);
   },
   closeDialog() { $('dialog').classList.remove('show'); if (this.modal === 'dialog') this.modal = null; },
   message(text) { this.dialog(text.replace(/\n/g, '<br>'), [['OK']]); },
@@ -140,50 +148,51 @@ const UI = {
     msg += `<br><small>${ok ? 'Jogo salvo.' : 'Não foi possível salvar neste navegador.'}</small>`;
     this.dialog(msg, [['Bom dia!']]);
   },
+  // ----- menu -----
   openMenu() {
-    if (!this.started) return;
-    if (this.modal === 'inv') this.closeInv();
-    this.dialog('<div class="big">Pausado</div>O tempo fica parado enquanto este menu está aberto.', [
-      ['Continuar'], ['Controles', () => UI.help()], ['Voltar ao início', () => UI.confirmTitle(), 'sec']]);
+    if (!this.started || this.modal) return;
+    this.modal = 'menu'; HOLD.on = false; SFX.ui();
+    this.refreshMenu(); $('menu').classList.add('show');
+  },
+  closeMenu() { $('menu').classList.remove('show'); if (this.modal === 'menu') this.modal = null; },
+  refreshMenu() {
+    $('m-auto').textContent = S.autoTool ? 'Ligado' : 'Desligado';
+    $('m-mute').textContent = muted ? 'Desligado' : 'Ligado';
+    $('m-full').textContent = document.fullscreenElement ? 'Sair' : 'Ativar';
+    $('m-zin').disabled = zoomLevel === 0; $('m-zout').disabled = zoomLevel === ZOOM_TILES.length - 1;
   },
   confirmTitle() {
-    this.dialog('Voltar à tela inicial?<br><small>O que você fez hoje só fica salvo quando você dorme.</small>', [
-      ['Voltar', () => location.reload(), 'sec'], ['Cancelar']]);
+    this.dialog('Voltar à tela inicial?<br><small>O jogo fica salvo do jeito que está agora.</small>', [
+      ['Voltar', () => { saveGame(); location.reload(); }, 'sec'], ['Cancelar']]);
   },
   help() {
-    const pc = `<table class="help">
-      <tr><td>Andar</td><td>W A S D ou setas</td></tr>
-      <tr><td>Usar ferramenta</td><td>Clique esquerdo, C ou Espaço</td></tr>
-      <tr><td>Colher, plantar, falar</td><td>Clique direito, X ou Enter</td></tr>
-      <tr><td>Escolher item</td><td>1 a 0, - e =, ou rodinha do mouse</td></tr>
-      <tr><td>Mochila</td><td>E, I ou Tab</td></tr>
-      <tr><td>Menu</td><td>Esc</td></tr></table>`;
     const tc = `<table class="help">
-      <tr><td>Andar</td><td>Controle do lado esquerdo</td></tr>
-      <tr><td>Usar</td><td>Botão verde, ou toque no quadrado ao lado do personagem</td></tr>
-      <tr><td>Ação</td><td>Botão amarelo: colher, plantar, falar</td></tr>
-      <tr><td>Mochila</td><td>Botão da mochila</td></tr></table>`;
-    this.dialog(`<div class="big">Controles</div>${IS_TOUCH ? tc : pc}<small>Dica: a enxada prepara a terra, a semente vai com o botão de ação, e o regador enche no lago.</small>`, [['Entendi']]);
+      <tr><td>Andar</td><td>Toque num lugar do mapa, ou use o controle redondo</td></tr>
+      <tr><td>Usar</td><td>Toque no quadrado ao lado do personagem, ou no botão verde. Segure para repetir.</td></tr>
+      <tr><td>Ação</td><td>Botão amarelo: colher, plantar, entrar em casa, ler placas</td></tr>
+      <tr><td>Itens</td><td>Toque na barra de baixo; arraste para o lado para ver mais</td></tr>
+      <tr><td>Mochila</td><td>Botão Mochila, ao lado da barra</td></tr></table>`;
+    const pc = `<table class="help">
+      <tr><td>Andar</td><td>W A S D, setas, ou clique no mapa</td></tr>
+      <tr><td>Usar</td><td>Clique no quadrado ao lado, C ou Espaço</td></tr>
+      <tr><td>Ação</td><td>Clique direito, X ou Enter</td></tr>
+      <tr><td>Itens</td><td>1 a 0, - e =, ou rodinha do mouse</td></tr>
+      <tr><td>Mochila e menu</td><td>E ou Tab; Esc</td></tr></table>`;
+    this.dialog(`<div class="big">Como jogar</div>${IS_TOUCH ? tc : pc}<small>Com "trocar ferramenta sozinho" ligado, o jogo pega a foice para o mato, a picareta para as pedras, o machado para galhos e o regador para a terra seca.</small>`, [['Entendi']]);
   },
   // ----- mochila -----
   openInv() {
     if (!this.started || this.modal) return;
-    this.modal = 'inv'; this.invPick = -1; SFX.ui();
+    this.modal = 'inv'; this.invPick = -1; HOLD.on = false; SFX.ui();
     $('inv').classList.add('show'); this.drawInv(); this.invInfo(S.sel);
   },
   closeInv() { $('inv').classList.remove('show'); this.modal = null; this.invPick = -1; this.refreshHotbar(); },
+  cells() { return [...$('gridHot').children, ...$('gridRest').children]; },
   drawInv() {
-    const cells = $('invgrid').children;
-    for (let i = 0; i < INV_SIZE; i++) {
-      const s = S.inv[i], el = cells[i];
-      el.classList.toggle('pick', i === this.invPick);
-      el.classList.toggle('sel', i === S.sel);
-      const img = el.querySelector('img'); img.src = s ? iconURL(s.id) : ''; img.style.visibility = s ? 'visible' : 'hidden';
-      el.querySelector('.n').textContent = s && s.n > 1 ? s.n : '';
-    }
+    this.cells().forEach((el, i) => { paintSlot(el, S.inv[i]); el.classList.toggle('pick', i === this.invPick); el.classList.toggle('sel', i === S.sel && this.invPick < 0); });
   },
   invClick(i) {
-    SFX.ui();
+    SFX.ui(); buzz(8);
     if (this.invPick < 0) { if (S.inv[i]) this.invPick = i; }
     else {
       if (i !== this.invPick) {
@@ -193,14 +202,16 @@ const UI = {
       }
       this.invPick = -1;
     }
-    this.drawInv(); this.invInfo(i);
+    this.drawInv(); this.invInfo(this.invPick >= 0 ? this.invPick : i);
   },
   invInfo(i) {
-    const s = S.inv[i];
-    if (!s) { $('inv-info').innerHTML = '<span class="muted">Toque num item para ver. Toque em outro espaço para trocar de lugar.</span>'; return; }
+    const s = S.inv[i], box = $('inv-info');
+    if (!s) { box.innerHTML = '<span class="muted">Toque num item para ver o que é. Depois toque em outro espaço para trocar de lugar: os 12 de cima aparecem na barra.</span>'; return; }
     const it = ITEMS[s.id];
     const cat = { ferramenta: 'Ferramenta', semente: 'Semente', cultivo: 'Colheita', flor: 'Flor', fruta: 'Fruta', muda: 'Muda de árvore', semente_arvore: 'Semente de árvore', material: 'Material' }[it.cat];
-    $('inv-info').innerHTML = `<img src="${iconURL(s.id)}"><div><b>${it.name}</b> <span class="muted">· ${cat}${s.n > 1 ? ' · ' + s.n + ' unidades' : ''}</span><br>${it.desc}${it.price ? `<br><span class="muted">Vale ${it.price} g cada</span>` : ''}${it.energy ? `<span class="muted"> · +${it.energy} energia</span>` : ''}</div>`;
+    box.innerHTML = `<img src="${iconURL(s.id)}"><div><b>${it.name}</b> <span class="muted">· ${cat}${s.n > 1 ? ' · ' + s.n : ''}</span><br>${it.desc}${it.price ? `<br><span class="muted">Vale ${it.price} g cada</span>` : ''}${it.energy ? `<span class="muted"> · +${it.energy} energia</span>` : ''}${this.invPick >= 0 ? '<br><span class="muted">Agora toque onde quer colocar.</span>' : ''}${it.energy && this.invPick < 0 ? '<br><button id="inv-eat">Comer</button>' : ''}</div>`;
+    const eb = $('inv-eat');
+    if (eb) eb.addEventListener('click', () => { S.sel = i < HOTBAR ? i : S.sel; const tmp = S.sel; if (i >= HOTBAR) { const t = S.inv[i]; S.inv[i] = S.inv[tmp]; S.inv[tmp] = t; } UI.closeInv(); eat(it); });
   },
   sortInv() {
     const order = ['ferramenta', 'semente', 'muda', 'semente_arvore', 'cultivo', 'fruta', 'flor', 'material'];
@@ -208,7 +219,7 @@ const UI = {
     const rest = S.inv.filter(s => s && ITEMS[s.id].cat !== 'ferramenta').sort((a, b) => order.indexOf(ITEMS[a.id].cat) - order.indexOf(ITEMS[b.id].cat) || ITEMS[a.id].name.localeCompare(ITEMS[b.id].name));
     const all = [...tools, ...rest];
     S.inv = Array.from({ length: INV_SIZE }, (_, i) => all[i] || null);
-    SFX.ui(); this.drawInv(); this.refreshHotbar();
+    this.invPick = -1; SFX.ui(); this.drawInv(); this.refreshHotbar(); this.invInfo(S.sel);
   }
 };
 function fadeThen(fn) {
@@ -229,6 +240,7 @@ const INPUT = {
     if (!x && !y) { x = this.joy[0]; y = this.joy[1]; }
     return [x, y];
   },
+  toTile(cx, cy) { return [Math.floor((cam.x + cx / zoom) / 16), Math.floor((cam.y + cy / zoom) / 16)]; },
   init() {
     const hotkeys = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '0', '-', '='];
     window.addEventListener('keydown', e => {
@@ -236,6 +248,7 @@ const INPUT = {
       const k = e.key.toLowerCase();
       if (!UI.started) return;
       if (UI.modal === 'dialog') { if (k === 'escape') UI.closeDialog(); return; }
+      if (UI.modal === 'menu') { if (k === 'escape') UI.closeMenu(); return; }
       if (UI.modal === 'inv') { if (['e', 'i', 'tab', 'escape'].includes(k)) { e.preventDefault(); UI.closeInv(); } return; }
       if (['arrowup', 'arrowdown', 'arrowleft', 'arrowright', ' ', 'tab'].includes(k)) e.preventDefault();
       if (['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'].includes(k)) { this.keys.add(k); lastInput = 'keys'; }
@@ -247,62 +260,61 @@ const INPUT = {
       if (hi >= 0) { S.sel = hi; UI.refreshHotbar(); }
     });
     window.addEventListener('keyup', e => this.keys.delete(e.key.toLowerCase()));
-    window.addEventListener('blur', () => this.keys.clear());
-    // mouse
-    const toTile = (cx, cy) => {
-      const wx = cam.x + cx / zoom, wy = cam.y + cy / zoom;
-      return [Math.floor(wx / 16), Math.floor(wy / 16)];
-    };
-    canvas.addEventListener('mousemove', e => { if (IS_TOUCH && e.sourceCapabilities && e.sourceCapabilities.firesTouchEvents) return; mouseTile = toTile(e.clientX, e.clientY); lastInput = 'mouse'; });
-    canvas.addEventListener('mousedown', e => {
+    window.addEventListener('blur', () => { this.keys.clear(); HOLD.on = false; });
+
+    // toque ou clique no mapa: anda até lá ou age no quadrado ao lado
+    let downAt = null;
+    canvas.addEventListener('pointerdown', e => {
       audio(); if (!UI.started || UI.modal) return;
-      mouseTile = toTile(e.clientX, e.clientY); lastInput = 'mouse';
-      if (e.button === 0) useTool(); else if (e.button === 2) interact();
+      e.preventDefault();
+      const tile = this.toTile(e.clientX, e.clientY);
+      if (e.pointerType === 'mouse' && e.button === 2) { mouseTile = tile; lastInput = 'mouse'; interact(); return; }
+      downAt = { id: e.pointerId, tile };
+      const acted = tapTile(tile[0], tile[1]);
+      // segurar o dedo no quadrado ao lado repete a ferramenta (cortar árvore, quebrar pedra)
+      if (acted && selItem() && selItem().cat === 'ferramenta') setTimeout(() => { if (downAt && downAt.id === e.pointerId) { HOLD.on = true; HOLD.tile = tile; } }, 280);
     });
+    const up = e => { if (downAt && downAt.id === e.pointerId) { downAt = null; HOLD.on = false; HOLD.tile = null; } };
+    canvas.addEventListener('pointerup', up); canvas.addEventListener('pointercancel', up);
+    canvas.addEventListener('mousemove', e => { if (!IS_TOUCH) { mouseTile = this.toTile(e.clientX, e.clientY); lastInput = 'mouse'; } });
     canvas.addEventListener('contextmenu', e => e.preventDefault());
     canvas.addEventListener('wheel', e => {
       if (!UI.started || UI.modal) return;
       e.preventDefault(); S.sel = (S.sel + (e.deltaY > 0 ? 1 : HOTBAR - 1)) % HOTBAR; UI.refreshHotbar();
     }, { passive: false });
-    // toque na tela: age no quadrado tocado se estiver ao lado do personagem
-    canvas.addEventListener('touchstart', e => {
-      audio(); if (!UI.started || UI.modal) return;
-      const t = e.changedTouches[0];
-      const tile = toTile(t.clientX, t.clientY);
-      const [px, py] = playerTile();
-      if (Math.abs(tile[0] - px) <= 1 && Math.abs(tile[1] - py) <= 1 && !(tile[0] === px && tile[1] === py)) {
-        e.preventDefault();
-        mouseTile = tile; lastInput = 'mouse';
-        const s = S.soil.get(key(...tile)), o = S.objs.get(key(...tile)), it = selItem();
-        const ready = s && s.crop && s.crop.days >= CROPS[s.crop.id].total;
-        const special = (tile[0] === HOUSE.doorX && tile[1] === HOUSE.doorY) || (o && (o.t === 'sign' || (o.t === 'ftree' && o.fruit > 0)));
-        if (ready || special || (it && it.cat !== 'ferramenta')) interact(); else useTool();
-        setTimeout(() => { lastInput = 'keys'; }, 400);
-      }
-    }, { passive: false });
+    document.addEventListener('contextmenu', e => e.preventDefault());
+    document.addEventListener('gesturestart', e => e.preventDefault());
+    // salva ao sair do app (celular pode fechar a aba a qualquer momento)
+    document.addEventListener('visibilitychange', () => { if (document.hidden && UI.started) { saveGame(); HOLD.on = false; this.joy = [0, 0]; } });
+    window.addEventListener('pagehide', () => { if (UI.started) saveGame(); });
     if (IS_TOUCH) this.initTouch();
   },
   initTouch() {
     document.body.classList.add('touch');
     const joy = $('joy'), knob = $('knob');
     let id = null, ox = 0, oy = 0;
-    const R = 46;
+    const RAD = 46;
     const move = (x, y) => {
       let dx = x - ox, dy = y - oy; const d = Math.hypot(dx, dy);
-      if (d > R) { dx = dx / d * R; dy = dy / d * R; }
+      if (d > RAD) { dx = dx / d * RAD; dy = dy / d * RAD; }
       knob.style.transform = `translate(${dx}px,${dy}px)`;
-      const n = Math.hypot(dx, dy) / R;
-      this.joy = n < 0.25 ? [0, 0] : [dx / R, dy / R];
+      const n = Math.hypot(dx, dy) / RAD;
+      this.joy = n < 0.22 ? [0, 0] : [dx / RAD, dy / RAD];
     };
-    joy.addEventListener('touchstart', e => {
-      e.preventDefault(); audio(); const t = e.changedTouches[0]; id = t.identifier;
-      const r = joy.getBoundingClientRect(); ox = r.left + r.width / 2; oy = r.top + r.height / 2; move(t.clientX, t.clientY); lastInput = 'keys';
-    }, { passive: false });
-    joy.addEventListener('touchmove', e => { e.preventDefault(); for (const t of e.changedTouches) if (t.identifier === id) move(t.clientX, t.clientY); }, { passive: false });
-    const end = e => { for (const t of e.changedTouches) if (t.identifier === id) { id = null; this.joy = [0, 0]; knob.style.transform = ''; } };
-    joy.addEventListener('touchend', end); joy.addEventListener('touchcancel', end);
-    const btn = (el, fn) => el.addEventListener('touchstart', e => { e.preventDefault(); audio(); if (UI.started && !UI.modal) { lastInput = 'keys'; fn(); } }, { passive: false });
-    btn($('b-use'), useTool); btn($('b-act'), () => interact()); btn($('b-inv'), () => UI.openInv());
+    joy.addEventListener('pointerdown', e => {
+      e.preventDefault(); audio(); id = e.pointerId; joy.setPointerCapture(id);
+      const r = joy.getBoundingClientRect(); ox = r.left + r.width / 2; oy = r.top + r.height / 2; move(e.clientX, e.clientY); lastInput = 'keys'; PATH = null;
+    });
+    joy.addEventListener('pointermove', e => { if (e.pointerId === id) move(e.clientX, e.clientY); });
+    const end = e => { if (e.pointerId === id) { id = null; this.joy = [0, 0]; knob.style.transform = ''; } };
+    joy.addEventListener('pointerup', end); joy.addEventListener('pointercancel', end);
+    const btn = (el, down, upFn) => {
+      el.addEventListener('pointerdown', e => { e.preventDefault(); audio(); el.classList.add('on'); if (UI.started && !UI.modal) { lastInput = 'keys'; down(); } });
+      const off = () => { el.classList.remove('on'); upFn && upFn(); };
+      el.addEventListener('pointerup', off); el.addEventListener('pointercancel', off); el.addEventListener('pointerleave', off);
+    };
+    btn($('b-use'), () => { PATH = null; HOLD.tile = null; useTool(); HOLD.on = true; }, () => { HOLD.on = false; });
+    btn($('b-act'), () => { PATH = null; interact(); });
   }
 };
 
@@ -316,13 +328,11 @@ function startPlaying(state) {
   UI.refreshHotbar(); UI.refreshStatus();
   if (state.day === 1 && state.time === DAY_START && !state.seenHelp) {
     state.seenHelp = true;
-    UI.dialog(`<div class="big">Bem-vindo à Fazenda Br!</div>A fazenda do seu avô está tomada pelo mato. Limpe um pedaço de terra, prepare com a <b>enxada</b>, plante as sementes e regue todo dia.<br><br>A casa fica no alto, à direita: entre pela porta para dormir e salvar.`, [['Vamos lá!'], ['Ver controles', () => UI.help(), 'sec']]);
+    UI.dialog(`<div class="big">Bem-vindo à Fazenda Br!</div>A fazenda do seu avô está tomada pelo mato. ${IS_TOUCH ? 'Toque no mapa para andar e toque nas coisas ao lado do personagem para usar a ferramenta.' : 'Clique no mapa para andar e clique ao lado do personagem para usar a ferramenta.'}<br><br>Prepare a terra com a <b>enxada</b>, plante as sementes e regue todo dia. A porta da casa serve para dormir.`, [['Vamos lá!'], ['Como jogar', () => UI.help(), 'sec']]);
   }
 }
 function showTitle() {
-  // fundo: a fazenda vista de cima
   startWorld(newGameState()); buildGroundCanvas();
-  P1.x = 46 * 16; P1.y = 30 * 16;
   $('t-continue').style.display = hasSave() ? '' : 'none';
   $('title').classList.add('show');
   $('t-continue').onclick = () => { SFX.ui(); const d = loadGame(); if (d) fadeThen(() => startPlaying(d)); else UI.toast('Não achei um jogo salvo.'); };
