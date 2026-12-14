@@ -1,0 +1,253 @@
+// ===== Fazenda Br — desenho na tela =====
+let canvas, ctx, zoom = 3, dpr = 1, viewW = 0, viewH = 0;
+const cam = { x: 0, y: 0 };
+let groundCanvas = null, animT = 0;
+
+function initCanvas() {
+  canvas = document.getElementById('game');
+  ctx = canvas.getContext('2d');
+  resize();
+  window.addEventListener('resize', resize);
+}
+function resize() {
+  dpr = Math.min(window.devicePixelRatio || 1, 3);
+  const w = window.innerWidth, h = window.innerHeight;
+  canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr);
+  canvas.style.width = w + 'px'; canvas.style.height = h + 'px';
+  // escala inteira em pixels reais: mostra ~22 a 28 blocos na largura do PC
+  const target = Math.max(Math.min(w / (16 * 24), h / (16 * 13.5)), Math.min(w, h) / (16 * 13));
+  zoom = Math.max(2, Math.floor(target * dpr)) / dpr;
+  if (zoom * dpr < 2) zoom = 2 / dpr;
+  viewW = canvas.width / (zoom * dpr); viewH = canvas.height / (zoom * dpr);
+}
+
+function groundSprite(x, y) {
+  const g = W.get(x, y), v = (hash2(x, y, 1) * 4) | 0;
+  switch (g) {
+    case G.DIRT: return SPR.dirt[v];
+    case G.GRASS: {
+      const notG = (a, b) => { const n = W.get(a, b); return n !== G.GRASS && n !== G.YARD && n !== G.PLAT && n !== G.FOREST; };
+      const m = (notG(x, y - 1) ? 1 : 0) | (notG(x + 1, y) ? 2 : 0) | (notG(x, y + 1) ? 4 : 0) | (notG(x - 1, y) ? 8 : 0);
+      return m ? SPR.grassEdge[m][v & 1] : (hash2(x, y, 5) < .06 ? SPR.grassFlower[v & 1] : SPR.grass[v]);
+    }
+    case G.YARD: return hash2(x, y, 6) < .08 ? SPR.grassFlower[v & 1] : SPR.grass[v];
+    case G.PATH: return SPR.path[v];
+    case G.COBBLE: return SPR.cobble[v & 1];
+    case G.PLAT: return SPR.plat[v];
+    case G.FOREST: return SPR.forest[v];
+    case G.CLIFF: return W.get(x, y - 1) === G.CLIFF ? SPR.cliffMid[v & 1] : SPR.cliffTop[v & 1];
+    case G.WATER: return null;
+  }
+  return SPR.dirt[0];
+}
+function buildGroundCanvas() {
+  const [c, g] = makeCanvas(MW * 16, MH * 16);
+  for (let y = 0; y < MH; y++) for (let x = 0; x < MW; x++) {
+    const s = groundSprite(x, y);
+    if (s) g.drawImage(s, x * 16, y * 16);
+    else g.drawImage(SPR.dirt[0], x * 16, y * 16);
+    // lateral do planalto
+    if (W.get(x, y) === G.PLAT) {
+      const r = W.get(x + 1, y), l = W.get(x - 1, y);
+      if (r !== G.PLAT && r !== G.FOREST && r !== G.CLIFF) g.drawImage(SPR.cliffSide, x * 16 + 12, y * 16);
+      if (l !== G.PLAT && l !== G.FOREST && l !== G.CLIFF) g.drawImage(SPR.cliffSide, x * 16, y * 16);
+    }
+  }
+  groundCanvas = c;
+}
+function waterMask(x, y) {
+  const n = (a, b) => W.get(a, b) !== G.WATER;
+  return (n(x, y - 1) ? 1 : 0) | (n(x + 1, y) ? 2 : 0) | (n(x, y + 1) ? 4 : 0) | (n(x - 1, y) ? 8 : 0);
+}
+function soilMask(x, y) {
+  const s = (a, b) => S.soil.has(key(a, b));
+  return (s(x, y - 1) ? 1 : 0) | (s(x + 1, y) ? 2 : 0) | (s(x, y + 1) ? 4 : 0) | (s(x - 1, y) ? 8 : 0);
+}
+
+function objSprite(o, tx, ty) {
+  const X = tx * 16, Y = ty * 16;
+  switch (o.t) {
+    case 'weed': return [SPR.weed[o.v || 0], X, Y];
+    case 'stone': return [SPR.stone[o.v || 0], X, Y];
+    case 'twig': return [SPR.twig, X, Y];
+    case 'stump': case 'treestump': return [SPR.stump, X, Y];
+    case 'boulder': return [SPR.boulder, X, Y];
+    case 'tuft': return [SPR.tuft[o.v || 0], X, Y];
+    case 'pot': return [SPR.pot, X, Y];
+    case 'sign': return [SPR.sign, X, Y - 16];
+    case 'fence': return [o.d === 'h' ? SPR.fenceH : o.d === 'v' ? SPR.fenceV : SPR.fencePost, X, Y - 16];
+    case 'tree': return o.stage >= 4 ? [SPR.tree[o.kind], X - 16, Y + 16 - 80, true] : [SPR.treeYoung[o.kind][o.stage], X, Y - 16];
+    case 'ftree': {
+      if (o.age >= 28) return [SPR.tree[o.kind], X - 16, Y + 16 - 80, true];
+      const st = o.age < 7 ? 1 : o.age < 14 ? 2 : 3;
+      return [SPR.treeYoung[o.kind][st], X, Y - 16];
+    }
+  }
+  return null;
+}
+
+function render(dt) {
+  animT += dt;
+  const sc = zoom * dpr;
+  // câmera segue o jogador
+  cam.x = clamp(P1.x - viewW / 2, 0, MW * 16 - viewW);
+  cam.y = clamp(P1.y - 16 - viewH / 2, 0, MH * 16 - viewH);
+  if (MW * 16 < viewW) cam.x = (MW * 16 - viewW) / 2;
+  const cx = Math.round(cam.x * sc) / sc, cy = Math.round(cam.y * sc) / sc;
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.fillStyle = '#22501e'; ctx.fillRect(0, 0, canvas.width, canvas.height);
+  ctx.setTransform(sc, 0, 0, sc, -cx * sc, -cy * sc);
+  ctx.imageSmoothingEnabled = false;
+
+  const x0 = Math.max(0, Math.floor(cam.x / 16) - 1), y0 = Math.max(0, Math.floor(cam.y / 16) - 1);
+  const x1 = Math.min(MW - 1, Math.ceil((cam.x + viewW) / 16) + 1), y1 = Math.min(MH - 1, Math.ceil((cam.y + viewH) / 16) + 6);
+
+  // chão
+  ctx.drawImage(groundCanvas, x0 * 16, y0 * 16, (x1 - x0 + 1) * 16, (y1 - y0 + 1) * 16, x0 * 16, y0 * 16, (x1 - x0 + 1) * 16, (y1 - y0 + 1) * 16);
+  const wf = Math.floor(animT * 2.2) % 4;
+  for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
+    if (W.get(x, y) === G.WATER) ctx.drawImage(SPR.water[(wf + ((x + y) & 1)) % 4][waterMask(x, y)], x * 16, y * 16);
+    const s = S.soil.get(key(x, y));
+    if (s) ctx.drawImage(SPR.tilled[s.wet ? 'wet' : 'dry'][soilMask(x, y)], x * 16, y * 16);
+  }
+
+  // alvo
+  if (!UI.modalOpen() && UI.started) {
+    const [tx, ty] = targetTile();
+    ctx.strokeStyle = 'rgba(255,255,255,0.75)'; ctx.lineWidth = 1;
+    ctx.strokeRect(tx * 16 + .5, ty * 16 + .5, 15, 15);
+    ctx.fillStyle = 'rgba(255,255,255,0.12)'; ctx.fillRect(tx * 16, ty * 16, 16, 16);
+  }
+
+  // lista de coisas para desenhar em ordem de profundidade
+  const list = [];
+  for (let y = y0; y <= y1; y++) for (let x = x0 - 1; x <= x1 + 1; x++) {
+    const k = key(x, y);
+    const o = S.objs.get(k);
+    if (o) {
+      const sp = objSprite(o, x, y);
+      if (sp) list.push({ z: y * 16 + 15 + (o.t === 'tuft' ? -8 : 0), img: sp[0], x: sp[1], y: sp[2], big: sp[3], k, o, tx: x, ty: y });
+    }
+    const s = S.soil.get(k);
+    if (s && s.crop) list.push({ z: y * 16 + 14, img: SPR.crop[s.crop.id][cropStage(s.crop.id, s.crop.days)], x: x * 16, y: y * 16 - 16, k });
+  }
+  for (const d of W.decor) {
+    if (d.x < x0 - 2 || d.x > x1 + 2 || d.y < y0 || d.y > y1 + 4) continue;
+    if (d.bush) list.push({ z: d.y * 16 + 15, img: SPR.bush, x: d.x * 16 - 8, y: d.y * 16 - 14 });
+    else list.push({ z: d.y * 16 + 15, img: SPR.tree[d.kind], x: d.x * 16 - 16, y: d.y * 16 + 16 - 80, big: true });
+  }
+  list.push({ z: (HOUSE.y + HOUSE.h) * 16 - 1, img: SPR.house, x: HOUSE.x * 16, y: HOUSE.y * 16, house: true });
+  list.push({ z: (RUIN.y + RUIN.h) * 16 - 1, img: SPR.ruin, x: RUIN.x * 16, y: RUIN.y * 16 });
+  if (UI.started) list.push({ z: P1.y, player: true });
+  list.sort((a, b) => a.z - b.z);
+
+  const pr = { x: P1.x - 8, y: P1.y - 31, w: 16, h: 32 };
+  for (const d of list) {
+    if (d.player) { drawPlayer(); continue; }
+    let ox = 0, rot = 0;
+    const sh = d.k && W.shakes.get(d.k);
+    if (sh) { rot = Math.sin(animT * 40) * sh * (d.big ? 0.12 : 0.2); }
+    let alpha = 1;
+    if (d.big && d.z > P1.y && pr.x + pr.w > d.x + 6 && pr.x < d.x + 42 && pr.y < d.y + 58 && pr.y + pr.h > d.y + 4) alpha = 0.45;
+    ctx.globalAlpha = alpha;
+    if (rot) {
+      ctx.save(); ctx.translate(d.x + d.img.width / 2, d.y + d.img.height); ctx.rotate(rot);
+      ctx.drawImage(d.img, -d.img.width / 2, -d.img.height); ctx.restore();
+    } else ctx.drawImage(d.img, d.x + ox, d.y);
+    if (d.o && d.o.t === 'ftree' && d.o.age >= 28 && d.o.fruit > 0) ctx.drawImage(SPR.treeFruit[d.o.kind][d.o.fruit - 1], d.x, d.y);
+    ctx.globalAlpha = 1;
+  }
+  // árvores caindo
+  for (const f of W.falling) {
+    const p = Math.min(1, f.t / 0.8);
+    ctx.save(); ctx.globalAlpha = 1 - Math.max(0, (f.t - 0.7) / 0.4);
+    ctx.translate(f.x * 16 + 8, f.y * 16 + 14); ctx.rotate(f.dir * p * p * 1.5);
+    ctx.drawImage(SPR.tree[f.kind], -24, -76); ctx.restore();
+  }
+  // partículas
+  for (const e of W.effects) { ctx.fillStyle = e.c; ctx.fillRect(Math.round(e.x), Math.round(e.y), e.s, e.s); }
+
+  // noite e chuva
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  const night = nightLevel();
+  const rain = S.weather === 'chuva';
+  const dark = Math.max(night * 0.62, rain ? 0.2 : 0);
+  if (dark > 0) {
+    ctx.fillStyle = `rgba(14,20,58,${dark})`; ctx.fillRect(0, 0, canvas.width, canvas.height);
+  }
+  if (night > 0.2) { // janelas acesas
+    ctx.setTransform(sc, 0, 0, sc, -cx * sc, -cy * sc);
+    ctx.globalAlpha = Math.min(1, night * 1.2);
+    ctx.drawImage(SPR.houseGlow, HOUSE.x * 16, HOUSE.y * 16);
+    const g = ctx.createRadialGradient(HOUSE.x * 16 + 56, HOUSE.y * 16 + 76, 4, HOUSE.x * 16 + 56, HOUSE.y * 16 + 76, 70);
+    g.addColorStop(0, 'rgba(255,200,110,0.28)'); g.addColorStop(1, 'rgba(255,200,110,0)');
+    ctx.fillStyle = g; ctx.fillRect(HOUSE.x * 16 - 30, HOUSE.y * 16, 180, 160);
+    ctx.globalAlpha = 1; ctx.setTransform(1, 0, 0, 1, 0, 0);
+  }
+  if (rain) drawRain();
+  // textos flutuantes
+  ctx.setTransform(sc, 0, 0, sc, -cx * sc, -cy * sc);
+  for (const t of W.texts) {
+    const y = t.y - 12 - t.t * 14;
+    ctx.globalAlpha = Math.min(1, (1.3 - t.t) * 2);
+    if (t.icon && SPR.icon[t.icon]) ctx.drawImage(SPR.icon[t.icon], t.x - 8, y - 14);
+    ctx.font = '8px VT323, monospace'; ctx.textAlign = 'center';
+    ctx.fillStyle = '#2a1a12'; ctx.fillText(t.text, t.x + .5, y + 9.5);
+    ctx.fillStyle = '#fff6d8'; ctx.fillText(t.text, t.x, y + 9);
+  }
+  ctx.globalAlpha = 1;
+}
+
+function nightLevel() {
+  const t = S.time;
+  if (t < 17 * 60 + 30) return 0;
+  return clamp((t - (17 * 60 + 30)) / 150, 0, 1);
+}
+
+const rainDrops = Array.from({ length: 160 }, () => [Math.random(), Math.random(), .6 + Math.random() * .4]);
+function drawRain() {
+  ctx.strokeStyle = 'rgba(190,215,255,0.55)'; ctx.lineWidth = Math.max(1, dpr);
+  ctx.beginPath();
+  const w = canvas.width, h = canvas.height, len = 14 * dpr;
+  for (const d of rainDrops) {
+    const y = ((d[1] + animT * 1.3 * d[2]) % 1) * (h + len) - len;
+    const x = ((d[0] - animT * 0.25 * d[2]) % 1 + 1) % 1 * w;
+    ctx.moveTo(x, y); ctx.lineTo(x - len * .35, y + len);
+  }
+  ctx.stroke();
+}
+
+function drawPlayer() {
+  const a = P1.anim;
+  // sombra
+  ctx.fillStyle = 'rgba(0,0,0,0.22)';
+  ctx.beginPath(); ctx.ellipse(P1.x, P1.y - 1, 5, 2, 0, 0, Math.PI * 2); ctx.fill();
+  const frame = a ? (a.t < a.dur * .5 ? 1 : 0) : P1.frame;
+  const img = SPR.player[P1.dir][frame];
+  const px = Math.round(P1.x - 8), py = Math.round(P1.y - 31);
+  const toolBehind = a && a.tool && P1.dir === 'up';
+  if (toolBehind) drawToolSwing(a);
+  ctx.drawImage(img, px, py);
+  if (a && a.tool && !toolBehind) drawToolSwing(a);
+}
+function drawToolSwing(a) {
+  const icon = SPR.icon[a.tool]; if (!icon) return;
+  const p = Math.min(1, a.t / (a.dur * 0.6));
+  const hx = P1.x, hy = P1.y - 14;
+  ctx.save();
+  if (ITEMS[a.tool].tool === 'can') {
+    const off = { down: [0, 6], up: [0, -8], left: [-9, 0], right: [9, 0] }[P1.dir];
+    ctx.translate(hx + off[0], hy + off[1]);
+    ctx.rotate((P1.dir === 'left' ? -1 : 1) * 0.5 * p);
+    if (P1.dir === 'left') ctx.scale(-1, 1);
+    ctx.drawImage(icon, -8, -8);
+  } else {
+    const base = { down: Math.PI * 0.75, up: -Math.PI * 0.25, left: Math.PI * 1.25, right: Math.PI * 0.25 }[P1.dir];
+    const swing = -1.6 + p * 2.2;
+    const flip = P1.dir === 'left' ? -1 : 1;
+    ctx.translate(hx, hy);
+    ctx.rotate(base - Math.PI * 0.25 + swing * flip);
+    ctx.drawImage(icon, -2, -15);
+  }
+  ctx.restore();
+}

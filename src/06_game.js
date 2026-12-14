@@ -1,0 +1,416 @@
+// ===== Fazenda Br — regras do jogo =====
+const SAVE_KEY = 'fazendabr_save_v1';
+const MAX_ENERGY = 270, MAX_WATER = 40, INV_SIZE = 36, HOTBAR = 12;
+const MIN_PER_REAL_SEC = 1 / 0.7; // 10 minutos do jogo a cada 7 segundos
+const DAY_START = 360, PASS_OUT = 26 * 60;
+const SPAWN = { x: HOUSE.doorX * 16 + 8, y: (HOUSE.doorY + 1) * 16 + 12 };
+const TOOL_COST = { hoe: 2, can: 2, axe: 2, pick: 2, scythe: 0 };
+const DIRS = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
+
+let W; // mundo
+let S = null; // estado salvo
+
+const key = (x, y) => x + ',' + y;
+const unkey = k => k.split(',').map(Number);
+
+function newGameState(name) {
+  const m = buildMap();
+  const inv = new Array(INV_SIZE).fill(null);
+  START_ITEMS.forEach(([id, n], i) => inv[i] = { id, n });
+  return {
+    v: 1, name: name || 'Fazenda Br', day: 1, year: 1, time: DAY_START, money: 500,
+    energy: MAX_ENERGY, water: MAX_WATER, weather: 'sol', tomorrow: 'sol',
+    inv, sel: 0, objs: m.objs, soil: new Map(),
+    px: SPAWN.x, py: SPAWN.y, dir: 'down', stats: { colheitas: 0 }
+  };
+}
+function serialize() {
+  return JSON.stringify({
+    ...S, objs: [...S.objs.entries()], soil: [...S.soil.entries()],
+    px: P1.x, py: P1.y, dir: P1.dir
+  });
+}
+function saveGame() { try { localStorage.setItem(SAVE_KEY, serialize()); return true; } catch (e) { return false; } }
+function hasSave() { try { return !!localStorage.getItem(SAVE_KEY); } catch (e) { return false; } }
+function loadGame() {
+  try {
+    const d = JSON.parse(localStorage.getItem(SAVE_KEY));
+    if (!d || d.v !== 1) return null;
+    d.objs = new Map(d.objs); d.soil = new Map(d.soil);
+    return d;
+  } catch (e) { return null; }
+}
+
+// ---------- jogador ----------
+const P1 = { x: 0, y: 0, dir: 'down', frame: 0, walkT: 0, moving: false, anim: null, shake: 0 };
+
+function startWorld(state) {
+  const m = buildMap();
+  W = { ground: m.ground, get: m.get, decor: m.decor, effects: [], texts: [], falling: [], shakes: new Map() };
+  S = state;
+  P1.x = S.px; P1.y = S.py; P1.dir = S.dir || 'down'; P1.anim = null;
+}
+
+// ---------- inventário ----------
+function addItem(id, n = 1) {
+  for (const s of S.inv) if (s && s.id === id && n > 0) { const add = Math.min(n, 999 - s.n); s.n += add; n -= add; }
+  for (let i = 0; i < INV_SIZE && n > 0; i++) if (!S.inv[i]) { S.inv[i] = { id, n: Math.min(n, 999) }; n -= Math.min(n, 999); }
+  UI.refreshHotbar();
+  return n; // sobra
+}
+function canAdd(id, n = 1) {
+  let room = 0;
+  for (const s of S.inv) { if (!s) room += 999; else if (s.id === id) room += 999 - s.n; }
+  return room >= n;
+}
+function removeSel(n = 1) {
+  const s = S.inv[S.sel]; if (!s) return;
+  s.n -= n; if (s.n <= 0) S.inv[S.sel] = null;
+  UI.refreshHotbar();
+}
+function selItem() { const s = S.inv[S.sel]; return s ? ITEMS[s.id] : null; }
+
+function gain(id, n, tx, ty) {
+  const left = addItem(id, n);
+  if (left < n) floatText(`+${n - left} ${ITEMS[id].name}`, tx * 16 + 8, ty * 16, id);
+  if (left > 0) UI.toast('A mochila está cheia!');
+  return left === 0;
+}
+
+// ---------- terreno e colisão ----------
+function inHouse(tx, ty) { return tx >= HOUSE.x && tx < HOUSE.x + HOUSE.w && ty >= HOUSE.y && ty < HOUSE.y + HOUSE.h; }
+function inRuin(tx, ty) { return tx >= RUIN.x && tx < RUIN.x + RUIN.w && ty >= RUIN.y && ty < RUIN.y + RUIN.h; }
+function objBlocks(o) {
+  if (!o) return false;
+  if (o.t === 'tuft') return false;
+  if (o.t === 'tree') return o.stage >= 2;
+  if (o.t === 'ftree') return o.age >= 7;
+  return true;
+}
+function blocked(tx, ty) {
+  if (tx < 0 || ty < 0 || tx >= MW || ty >= MH) return true;
+  if (BLOCK_GROUND.has(W.get(tx, ty))) return true;
+  if (inHouse(tx, ty) || inRuin(tx, ty)) return true;
+  if (objBlocks(S.objs.get(key(tx, ty)))) return true;
+  const s = S.soil.get(key(tx, ty));
+  if (s && s.crop && CROPS[s.crop.id].trellis && s.crop.days >= 1) return true;
+  return false;
+}
+function tillable(tx, ty) { const g = W.get(tx, ty); return g === G.DIRT || g === G.GRASS; }
+
+function playerTile() { return [Math.floor(P1.x / 16), Math.floor((P1.y - 3) / 16)]; }
+
+let exitMsgT = 0;
+function movePlayer(dx, dy, dt) {
+  const sp = 78 * dt * (S.energy <= 0 ? 0.6 : 1);
+  const len = Math.hypot(dx, dy); if (!len) return;
+  const vx = dx / len * sp, vy = dy / len * sp;
+  const box = (x, y) => [x - 5, y - 5, 10, 5];
+  const free = (x, y) => {
+    const [bx, by, bw, bh] = box(x, y);
+    for (const [cx, cy] of [[bx, by], [bx + bw, by], [bx, by + bh], [bx + bw, by + bh]]) {
+      if (blocked(Math.floor(cx / 16), Math.floor(cy / 16))) return false;
+    }
+    return true;
+  };
+  const tryAxis = (nx, ny) => {
+    if (free(nx, ny)) { P1.x = nx; P1.y = ny; return true; }
+    return false;
+  };
+  const okX = tryAxis(P1.x + vx, P1.y);
+  const okY = tryAxis(P1.x, P1.y + vy);
+  // desliza em quinas
+  if (!okX && vx && !vy) { for (const n of [-4, 4]) if (free(P1.x + vx, P1.y + n)) { tryAxis(P1.x, P1.y + Math.sign(n) * sp); break; } }
+  if (!okY && vy && !vx) { for (const n of [-4, 4]) if (free(P1.x + n, P1.y + vy)) { tryAxis(P1.x + Math.sign(n) * sp, P1.y); break; } }
+  // saídas do mapa
+  const [tx, ty] = playerTile();
+  if (W.get(tx, ty) === G.PATH && (P1.x < 12 || P1.x > MW * 16 - 12 || P1.y < 20 || P1.y > MH * 16 - 6) && exitMsgT <= 0) {
+    const sign = ty < 10 ? 'norte' : tx > 60 ? 'leste' : 'sul';
+    UI.toast(SIGNS[sign].split('\n')[0]); exitMsgT = 2.5;
+  }
+}
+
+// ---------- alvo ----------
+let mouseTile = null, lastInput = 'keys';
+function targetTile() {
+  const [px, py] = playerTile();
+  if (lastInput === 'mouse' && mouseTile && Math.abs(mouseTile[0] - px) <= 1 && Math.abs(mouseTile[1] - py) <= 1 && !(mouseTile[0] === px && mouseTile[1] === py)) return mouseTile;
+  const [dx, dy] = DIRS[P1.dir];
+  return [px + dx, py + dy];
+}
+function faceToward(tx, ty) {
+  const [px, py] = playerTile();
+  const dx = tx - px, dy = ty - py;
+  if (dx === 0 && dy === 0) return;
+  P1.dir = Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'right' : 'left') : (dy > 0 ? 'down' : 'up');
+}
+
+// ---------- ações ----------
+function useTool() {
+  if (P1.anim || UI.modalOpen()) return;
+  const it = selItem();
+  if (!it) return;
+  if (it.cat !== 'ferramenta') { interact(true); return; }
+  const tool = it.tool;
+  const cost = TOOL_COST[tool];
+  if (cost && S.energy <= 0) { UI.toast('Você está exausto demais. Vá dormir!'); return; }
+  const [tx, ty] = targetTile();
+  faceToward(tx, ty);
+  P1.anim = { tool: it.id, t: 0, dur: 0.32, tx, ty, done: false };
+  S.energy = Math.max(-15, S.energy - cost);
+  UI.refreshStatus();
+}
+function applyTool(tool, tx, ty) {
+  const k = key(tx, ty);
+  const o = S.objs.get(k);
+  const soil = S.soil.get(k);
+  const cx = tx * 16 + 8, cy = ty * 16 + 10;
+  // mudinhas de árvore quebram com qualquer ferramenta
+  if (o && o.t === 'tree' && o.stage <= 1 && tool !== 'can') {
+    S.objs.delete(k); burst(cx, cy, '#6cbf4a', 6); SFX.cut();
+    if (o.stage === 0) gain(WILD_TREES[o.kind].seed, 1, tx, ty);
+    return;
+  }
+  switch (tool) {
+    case 'hoe': {
+      if (soil) return;
+      if (!tillable(tx, ty) || inHouse(tx, ty) || inRuin(tx, ty)) { SFX.thud(); return; }
+      if (o && o.t !== 'tuft') { SFX.thud(); return; }
+      if (o) S.objs.delete(k);
+      S.soil.set(k, { wet: S.weather === 'chuva', crop: null });
+      burst(cx, cy, COL.tilledL, 7); SFX.dig();
+      return;
+    }
+    case 'can': {
+      if (W.get(tx, ty) === G.WATER) { S.water = MAX_WATER; splash(cx, cy, 10); SFX.water(); UI.toast('Regador cheio!'); UI.refreshStatus(); return; }
+      if (S.water <= 0) { UI.toast('O regador está vazio. Encha na água do lago.'); SFX.thud(); return; }
+      S.water--; splash(cx, cy, 6); SFX.water();
+      if (soil) soil.wet = true;
+      UI.refreshStatus();
+      return;
+    }
+    case 'axe': {
+      if (!o) { SFX.thud(); return; }
+      if (o.t === 'twig') { S.objs.delete(k); burst(cx, cy, COL.woodL, 8); SFX.chop(); gain('madeira', 1 + (Math.random() < .5 ? 1 : 0), tx, ty); return; }
+      if (o.t === 'stump' || o.t === 'treestump') {
+        o.hp = (o.hp || 5) - 1; burst(cx, cy, COL.woodL, 5); SFX.chop(); W.shakes.set(k, 0.2);
+        if (o.hp <= 0) { S.objs.delete(k); gain('madeira', o.t === 'stump' ? 3 : 4, tx, ty); if (Math.random() < .3) gain('seiva', 1, tx, ty); }
+        return;
+      }
+      if (o.t === 'tree') {
+        o.hp = (o.hp ?? 10) - 1; W.shakes.set(k, 0.25); burst(cx, cy - 6, COL.woodL, 5); SFX.chop();
+        if (o.stage < 4) { if (o.hp <= 7) { S.objs.delete(k); gain('madeira', o.stage === 3 ? 3 : 1, tx, ty); } return; }
+        if (o.hp <= 0) {
+          W.falling.push({ kind: o.kind, x: tx, y: ty, t: 0, dir: P1.x < cx ? 1 : -1 });
+          S.objs.set(k, { t: 'treestump', hp: 5 });
+          SFX.fall();
+          gain('madeira', 10 + ((Math.random() * 5) | 0), tx, ty);
+          if (Math.random() < .5) gain('seiva', 1 + ((Math.random() * 2) | 0), tx, ty);
+          if (Math.random() < .6) gain(WILD_TREES[o.kind].seed, 1, tx, ty);
+        }
+        return;
+      }
+      if (o.t === 'ftree') {
+        o.hp = (o.hp ?? (o.age >= 28 ? 10 : 3)) - 1; W.shakes.set(k, 0.25); SFX.chop(); burst(cx, cy - 6, COL.woodL, 5);
+        if (o.hp <= 0) { S.objs.delete(k); gain('madeira', o.age >= 28 ? 8 : 2, tx, ty); UI.toast(FRUIT_TREES[o.kind].name + ' derrubada.'); }
+        return;
+      }
+      SFX.thud(); return;
+    }
+    case 'pick': {
+      if (o && o.t === 'stone') { S.objs.delete(k); burst(cx, cy, '#adada4', 8); SFX.pick(); gain('pedra', 1 + (Math.random() < .4 ? 1 : 0), tx, ty); return; }
+      if (o && o.t === 'boulder') {
+        o.hp = (o.hp || 5) - 1; burst(cx, cy, '#adada4', 5); SFX.pick(); W.shakes.set(k, 0.2);
+        if (o.hp <= 0) { S.objs.delete(k); gain('pedra', 5 + ((Math.random() * 3) | 0), tx, ty); }
+        return;
+      }
+      if (soil && !soil.crop) { S.soil.delete(k); burst(cx, cy, COL.dirtL, 5); SFX.dig(); return; }
+      SFX.thud(); return;
+    }
+    case 'scythe': {
+      const [dx, dy] = DIRS[P1.dir];
+      const tiles = [[tx, ty], [tx + dy, ty + dx], [tx - dy, ty - dx]];
+      let any = false;
+      for (const [x, y] of tiles) {
+        const kk = key(x, y), oo = S.objs.get(kk);
+        if (oo && (oo.t === 'weed' || oo.t === 'tuft')) {
+          S.objs.delete(kk); any = true; burst(x * 16 + 8, y * 16 + 10, COL.grassL, 6);
+          if (oo.t === 'weed' && Math.random() < .5) gain('fibra', 1, x, y);
+        }
+      }
+      if (any) SFX.cut(); else SFX.swish();
+      return;
+    }
+  }
+}
+
+function interact(fromUse = false) {
+  if (P1.anim || UI.modalOpen()) return;
+  const [tx, ty] = targetTile();
+  const k = key(tx, ty);
+  const o = S.objs.get(k);
+  const soil = S.soil.get(k);
+  faceToward(tx, ty);
+  // colher
+  if (soil && soil.crop && soil.crop.days >= CROPS[soil.crop.id].total) { harvest(tx, ty, soil); return; }
+  // porta de casa
+  if (tx === HOUSE.doorX && ty === HOUSE.doorY) { UI.askSleep(); return; }
+  if (o && o.t === 'sign') { UI.message(SIGNS[o.text]); return; }
+  if (o && o.t === 'ftree' && o.fruit > 0) {
+    if (!canAdd(FRUIT_TREES[o.kind].fruit, o.fruit)) { UI.toast('A mochila está cheia!'); return; }
+    gain(FRUIT_TREES[o.kind].fruit, o.fruit, tx, ty); o.fruit = 0; W.shakes.set(k, 0.4); SFX.harvest(); return;
+  }
+  if (o && o.t === 'tree' && o.stage === 4) {
+    W.shakes.set(k, 0.4); SFX.rustle();
+    if (!o.shaken) { o.shaken = true; if (Math.random() < .55) gain(WILD_TREES[o.kind].seed, 1, tx, ty); }
+    return;
+  }
+  // plantar / comer com item na mão
+  const it = selItem();
+  if (!it) return;
+  if (it.cat === 'semente') return plantCrop(tx, ty, it);
+  if (it.cat === 'semente_arvore') return plantTree(tx, ty, it);
+  if (it.cat === 'muda') return plantFruitTree(tx, ty, it);
+  if (it.energy) return UI.askEat(it);
+}
+
+function plantCrop(tx, ty, it) {
+  const soil = S.soil.get(key(tx, ty));
+  if (!soil) { UI.toast('Primeiro prepare a terra com a enxada.'); return; }
+  if (soil.crop) return;
+  if (blockedByPlayer(tx, ty) && CROPS[it.crop].trellis) { UI.toast('Saia de cima para plantar o feijão.'); return; }
+  soil.crop = { id: it.crop, days: 0 };
+  removeSel(1); SFX.plant(); burst(tx * 16 + 8, ty * 16 + 10, COL.tilledL, 4);
+}
+function plantTree(tx, ty, it) {
+  const k = key(tx, ty);
+  if (!tillable(tx, ty) || S.objs.has(k) || S.soil.has(k) || inHouse(tx, ty) || inRuin(tx, ty)) { UI.toast('Não dá para plantar aqui.'); return; }
+  S.objs.set(k, { t: 'tree', kind: it.tree, stage: 0, hp: 10 });
+  removeSel(1); SFX.plant();
+}
+function plantFruitTree(tx, ty, it) {
+  for (let y = ty - 1; y <= ty + 1; y++) for (let x = tx - 1; x <= tx + 1; x++) {
+    const kk = key(x, y), oo = S.objs.get(kk);
+    if (!tillable(x, y) || inHouse(x, y) || inRuin(x, y) || S.soil.has(kk) || (oo && oo.t !== 'tuft')) {
+      UI.toast('A muda precisa de espaço livre em volta (3×3), sem terra arada.'); return;
+    }
+  }
+  S.objs.set(key(tx, ty), { t: 'ftree', kind: it.fruit, age: 0, fruit: 0 });
+  removeSel(1); SFX.plant(); UI.toast(`${FRUIT_TREES[it.fruit].name} plantada! Fica adulta em 28 dias.`);
+}
+function blockedByPlayer(tx, ty) { const [px, py] = playerTile(); return px === tx && py === ty; }
+
+function harvest(tx, ty, soil) {
+  const def = CROPS[soil.crop.id];
+  let n = 1;
+  if (def.qty) n = def.qty[0] + ((Math.random() * (def.qty[1] - def.qty[0] + 1)) | 0);
+  if (def.extra && Math.random() < def.extra) n++;
+  if (!canAdd(def.harvest, n)) { UI.toast('A mochila está cheia!'); return; }
+  gain(def.harvest, n, tx, ty);
+  S.stats.colheitas += n;
+  if (def.regrow) soil.crop.days = def.total - def.regrow; else soil.crop = null;
+  burst(tx * 16 + 8, ty * 16 + 6, COL.grassL, 8); SFX.harvest();
+  P1.anim = { tool: null, t: 0, dur: 0.2, tx, ty, done: true };
+}
+function eat(it) {
+  S.energy = Math.min(MAX_ENERGY, S.energy + it.energy);
+  removeSel(1); SFX.eat(); UI.refreshStatus();
+  UI.toast(`Você comeu: ${it.name} (+${it.energy} de energia)`);
+}
+
+// ---------- tempo ----------
+let minAcc = 0;
+function tickTime(dt) {
+  minAcc += dt * MIN_PER_REAL_SEC;
+  while (minAcc >= 1) {
+    minAcc--; S.time++;
+    if (S.time % 10 === 0) UI.refreshStatus();
+    if (S.time === 24 * 60) UI.toast('Já é meia-noite. Melhor ir dormir…');
+    if (S.time >= PASS_OUT) { passOut(); return; }
+  }
+}
+function passOut() {
+  const lost = Math.min(1000, Math.floor(S.money * 0.1));
+  S.money -= lost;
+  sleep(true, lost);
+}
+function sleep(passedOut = false, lost = 0) {
+  const late = S.time >= 24 * 60;
+  newDay();
+  S.energy = passedOut ? Math.floor(MAX_ENERGY * .5) : late ? Math.floor(MAX_ENERGY * .75) : MAX_ENERGY;
+  P1.x = SPAWN.x; P1.y = SPAWN.y; P1.dir = 'down'; P1.anim = null;
+  const ok = saveGame();
+  UI.morning(passedOut, lost, ok);
+}
+function newDay() {
+  const rainToday = S.tomorrow === 'chuva';
+  // cultivos
+  for (const [k, s] of S.soil) {
+    if (s.crop) {
+      if (s.wet) s.crop.days++;
+    } else if (!s.wet && Math.random() < 0.12) { S.soil.delete(k); continue; }
+    s.wet = rainToday;
+  }
+  // árvores
+  for (const [k, o] of S.objs) {
+    if (o.t === 'tree') {
+      o.shaken = false;
+      if (o.stage < 4 && Math.random() < 0.2) { o.stage++; if (o.stage === 4) o.hp = 10; }
+    } else if (o.t === 'ftree') {
+      o.age++;
+      if (o.age >= 28 && o.fruit < 3) o.fruit++;
+    }
+  }
+  // o mato volta a nascer aos poucos
+  for (let i = 0; i < 8; i++) {
+    const x = 3 + ((Math.random() * (MW - 6)) | 0), y = 8 + ((Math.random() * (MH - 12)) | 0);
+    const k = key(x, y);
+    if (tillable(x, y) && !S.objs.has(k) && !S.soil.has(k) && !inHouse(x, y) && !inRuin(x, y) && !(x > 52 && y < 18)) S.objs.set(k, { t: 'weed', v: (Math.random() * 3) | 0 });
+  }
+  S.day++;
+  if (S.day > 28) { S.day = 1; S.year++; }
+  S.weather = S.tomorrow;
+  S.tomorrow = Math.random() < 0.2 ? 'chuva' : 'sol';
+  S.time = DAY_START; minAcc = 0;
+}
+
+// ---------- efeitos ----------
+function burst(x, y, color, n) {
+  for (let i = 0; i < n; i++) W.effects.push({ x, y, vx: (Math.random() - .5) * 60, vy: -20 - Math.random() * 50, life: .45 + Math.random() * .3, t: 0, c: color, s: Math.random() < .5 ? 1 : 2 });
+}
+function splash(x, y, n) {
+  for (let i = 0; i < n; i++) W.effects.push({ x: x + (Math.random() - .5) * 10, y, vx: (Math.random() - .5) * 30, vy: -30 - Math.random() * 40, life: .4 + Math.random() * .2, t: 0, c: Math.random() < .5 ? COL.foam : COL.waterL, s: 1 });
+}
+function floatText(text, x, y, icon) { W.texts.push({ text, x, y, t: 0, icon }); }
+
+function update(dt) {
+  if (exitMsgT > 0) exitMsgT -= dt;
+  // animação de ferramenta
+  if (P1.anim) {
+    P1.anim.t += dt;
+    if (!P1.anim.done && P1.anim.t >= P1.anim.dur * 0.55) {
+      P1.anim.done = true;
+      const it = ITEMS[P1.anim.tool];
+      if (it) applyTool(it.tool, P1.anim.tx, P1.anim.ty);
+    }
+    if (P1.anim.t >= P1.anim.dur) P1.anim = null;
+  }
+  // movimento
+  const [mx, my] = INPUT.moveVec();
+  P1.moving = !P1.anim && (mx || my) && !UI.modalOpen();
+  if (P1.moving) {
+    if (Math.abs(mx) > Math.abs(my)) P1.dir = mx > 0 ? 'right' : 'left'; else P1.dir = my > 0 ? 'down' : 'up';
+    movePlayer(mx, my, dt);
+    P1.walkT += dt;
+    P1.frame = Math.floor(P1.walkT * 7) % 4;
+  } else { P1.walkT = 0; P1.frame = 0; }
+  if (!UI.modalOpen() && !UI.paused) tickTime(dt);
+  // efeitos
+  for (const e of W.effects) { e.t += dt; e.x += e.vx * dt; e.y += e.vy * dt; e.vy += 160 * dt; }
+  W.effects = W.effects.filter(e => e.t < e.life);
+  for (const t of W.texts) t.t += dt;
+  W.texts = W.texts.filter(t => t.t < 1.3);
+  for (const f of W.falling) f.t += dt;
+  W.falling = W.falling.filter(f => f.t < 1.1);
+  for (const [k, v] of W.shakes) { if (v - dt <= 0) W.shakes.delete(k); else W.shakes.set(k, v - dt); }
+}
