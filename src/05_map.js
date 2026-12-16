@@ -5,7 +5,7 @@
 const MW = 160, MH = 124;
 const MAP_V = 5; // v12: casa maior sem cerca, árvores no quintal, camionete quebrada
 const MAP_V_BASE = 2; // v9 só mexe nas cercas, portões, poço e vasos: o mapa da v8 é ajustado sem apagar nada
-const POCO = { x: 119, y: 8 };          // poço ao lado da casa (2x2)
+const POCO = { x: 117, y: 7 }; // v13: poço novo, maior, um pouco mais longe da casa          // poço ao lado da casa (2x2)
 const FARM_GATE = { x: 143, y: 13 };    // portão da fazenda na estrada (2 quadrados em pé)
 const YARD_GATE = { x: 130, y: 12 };    // portão de ferro do quintal (2 quadrados)
 const G = { DIRT: 0, GRASS: 1, PATH: 2, WATER: 3, CLIFF: 4, PLAT: 5, FOREST: 6, YARD: 7, COBBLE: 8, ROAD: 9, BRIDGE: 10 };
@@ -123,7 +123,7 @@ function buildMap() {
       else if (q < 0.52) o = { t: 'flor', c: (smoothNoise(x, y, 7, 77) * 4) | 0, n: 2 + ((rnd() * 3) | 0) };
       else if (q < 0.68) o = { t: 'stone', v: (rnd() * 11) | 0 };
       else if (q < 0.74) o = { t: 'twig' };
-      else if (q < 0.87) o = { t: 'arbusto', stage: rnd() < 0.6 ? 4 : 1 + ((rnd() * 3) | 0), v: (rnd() * 9) | 0 };
+      else if (q < 0.87) { const st = rnd() < 0.6 ? 4 : 1 + ((rnd() * 3) | 0), esp = especieArbusto(x, y); o = { t: 'arbusto', stage: st, v: (rnd() * 9) | 0, esp, frutos: st === 4 && esp !== 'verde' ? (rnd() * 4) | 0 : 0 }; }
       else if (q < 0.93) o = { t: 'stump', hp: 5 };
       else o = { t: 'stone', v: (rnd() * 11) | 0 };
       objs.set(k(x, y), o);

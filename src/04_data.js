@@ -8,15 +8,7 @@ const ITEMS = {
   machado:  { name: 'Machado', cat: 'ferramenta', tool: 'axe', desc: 'Corta galhos, tocos e árvores.' },
   picareta: { name: 'Picareta', cat: 'ferramenta', tool: 'pick', desc: 'Quebra pedras. Também desfaz terra arada.' },
   foice:    { name: 'Foice', cat: 'ferramenta', tool: 'scythe', desc: 'Corta mato e capim. Não gasta energia.' },
-  // sementes de cultivos da primavera
-  sem_alface:     { name: 'Sementes de Alface', cat: 'semente', crop: 'alface', price: 10, desc: 'Primavera. Pronta em 4 dias.' },
-  sem_cenoura:    { name: 'Sementes de Cenoura', cat: 'semente', crop: 'cenoura', price: 8, desc: 'Primavera. Pronta em 3 dias.' },
-  sem_batatadoce: { name: 'Ramas de Batata-doce', cat: 'semente', crop: 'batatadoce', price: 25, desc: 'Primavera. Pronta em 6 dias.' },
-  sem_couve:      { name: 'Sementes de Couve', cat: 'semente', crop: 'couve', price: 35, desc: 'Primavera. Pronta em 6 dias.' },
-  sem_mandioca:   { name: 'Manivas de Mandioca', cat: 'semente', crop: 'mandioca', price: 50, desc: 'Primavera. Pronta em 10 dias.' },
-  sem_feijao:     { name: 'Sementes de Feijão', cat: 'semente', crop: 'feijao', price: 30, desc: 'Primavera. 10 dias, depois produz a cada 3 dias. Cresce em estaca: não dá para passar por cima.' },
-  sem_morango:    { name: 'Mudas de Morango', cat: 'semente', crop: 'morango', price: 50, desc: 'Primavera. 8 dias, depois produz a cada 4 dias.' },
-  sem_margarida:  { name: 'Sementes de Margarida', cat: 'semente', crop: 'margarida', price: 15, desc: 'Primavera. Flor pronta em 6 dias.' },
+  // (v13) as sementes de plantio saíram do jogo: vamos recomeçar essa parte do zero
   // colheita
   alface:     { name: 'Alface', cat: 'cultivo', price: 40, energy: 10, desc: 'Folhas fresquinhas e crocantes.' },
   cenoura:    { name: 'Cenoura', cat: 'cultivo', price: 30, energy: 12, desc: 'Doce e laranjinha.' },
@@ -39,6 +31,8 @@ const ITEMS = {
   sem_jurema:      { name: 'Semente de Jurema', cat: 'semente_arvore', tree: 'jurema', price: 5, desc: 'Árvore pequena e resistente, de folhas miúdas. Cresce muito rápido.' },
   sem_mogno:       { name: 'Semente de Mogno-brasileiro', cat: 'semente_arvore', tree: 'mogno', price: 5, desc: 'Árvore grande de copa larga e tronco avermelhado. Cresce bem devagar.' },
   sem_seringueira: { name: 'Semente de Seringueira', cat: 'semente_arvore', tree: 'seringueira', price: 5, desc: 'Árvore alta de tronco cinza-claro. Crescimento médio.' },
+  amora:           { name: 'Amora', cat: 'fruta', price: 25, energy: 8, desc: 'Amora vermelha, colhida do arbusto de amora. Dá de novo depois de uns dias.' },
+  amora_roxa:      { name: 'Amora roxa', cat: 'fruta', price: 35, energy: 10, desc: 'Amora roxa, mais doce, colhida do arbusto de amora roxa.' },
   coco:            { name: 'Coco', cat: 'fruta', tree: 'palmeira', price: 40, energy: 20, desc: 'Cai do coqueiro na primavera e no verão. Coma para ganhar energia, ou toque com ele numa terra livre para plantar um coqueiro.' },
   // materiais
   madeira: { name: 'Madeira', cat: 'material', price: 2, desc: 'Material de construção.' },
@@ -96,8 +90,6 @@ const FRUIT_TREES = {
 
 const START_ITEMS = [
   ['enxada', 1], ['regador', 1], ['machado', 1], ['picareta', 1], ['foice', 1],
-  ['sem_alface', 15], ['sem_cenoura', 10], ['sem_couve', 5], ['sem_batatadoce', 5],
-  ['sem_mandioca', 5], ['sem_feijao', 5], ['sem_morango', 5], ['sem_margarida', 5],
   ['muda_jabuticabeira', 1], ['muda_cajueiro', 1],
   ['sem_brauna', 2], ['sem_angico', 2], ['sem_craibeira', 2], ['sem_jurema', 2], ['sem_mogno', 2], ['sem_seringueira', 2], ['coco', 2]
 ];

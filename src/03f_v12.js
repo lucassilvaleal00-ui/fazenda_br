@@ -7,7 +7,8 @@ const QUEBRADA = { x: 134, y: 6 }; // camionete quebrada ao lado da casa (2x3)
 
 function aplicarV12() {
   // arbustos: tira o roxo e a borda clara que ficou embaixo (a sombra agora é desenhada no chão)
-  const limpa = src => {
+  const limpa = limparArbusto;
+  const _naoUsado = src => {
     const [c, x] = makeCanvas(src.width, src.height); x.drawImage(src, 0, 0);
     const im = x.getImageData(0, 0, c.width, c.height), d = im.data;
     for (let py = Math.floor(c.height * 0.55); py < c.height; py++) for (let px = 0; px < c.width; px++) {
@@ -31,6 +32,16 @@ function aplicarV12() {
     x.translate(c.width / 2, c.height / 2); x.rotate(0.06); x.drawImage(cam, -cam.width / 2, -cam.height / 2);
     SPR.quebrada = c;
   }
+}
+function limparArbusto(src) {
+  const [c, x] = makeCanvas(src.width, src.height); x.drawImage(src, 0, 0);
+  const im = x.getImageData(0, 0, c.width, c.height), d = im.data;
+  for (let py = Math.floor(c.height * 0.55); py < c.height; py++) for (let px = 0; px < c.width; px++) {
+    const i = (py * c.width + px) * 4; if (!d[i + 3]) continue;
+    const r = d[i], g = d[i + 1], b = d[i + 2], mx = Math.max(r, g, b), mn = Math.min(r, g, b);
+    if (mx > 80 && (mx - mn) / mx < 0.28) d[i + 3] = 0;
+  }
+  x.putImageData(im, 0, 0); return c;
 }
 function sombraArbusto(ctx, d) {
   ctx.fillStyle = 'rgba(20,30,10,0.24)'; ctx.beginPath();

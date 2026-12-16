@@ -40,13 +40,13 @@ function florestaCresce() {
   }
   // arbustos adultos (plantados ou da mata): 10% de chance por noite de nascer um broto a até 2 quadrados
   const arbustos = [];
-  for (const [k, o] of S.objs) if (o.t === 'arbusto' && o.stage >= 4) { const [x, y] = unkey(k); arbustos.push([x, y]); }
-  for (const d of W.decor) if (d.bush) arbustos.push([d.x, d.y]);
-  for (const [x, y] of arbustos) {
+  for (const [k, o] of S.objs) if (o.t === 'arbusto' && o.stage >= 4) { const [x, y] = unkey(k); arbustos.push([x, y, o.esp]); }
+  for (const d of W.decor) if (d.bush) arbustos.push([d.x, d.y, 'verde']);
+  for (const [x, y, esp] of arbustos) {
     if (Math.random() >= 0.10) continue;
     const nx = x + ((Math.random() * 5) | 0) - 2, ny = y + ((Math.random() * 5) | 0) - 2;
     if (livreParaNascer(nx, ny) && !novos.some(n => n[0] === nx && n[1] === ny))
-      novos.push([nx, ny, { t: 'arbusto', stage: 1, v: (Math.random() * (SPR.bushVar ? SPR.bushVar.length : 1)) | 0 }]);
+      novos.push([nx, ny, { t: 'arbusto', stage: 1, v: (Math.random() * (SPR.bushVar ? SPR.bushVar.length : 1)) | 0, esp: esp || especieArbusto(nx, ny), frutos: 0 }]);
   }
   // grama alta e flores (v10, mais rápido que no Stardew): 85% de chance por noite de crescer;
   // a moita cheia (4 tufos) espalha para os lados vazios. Não ocupam lugar de árvore nem de arbusto.
@@ -89,7 +89,7 @@ function newGameState(name) {
   START_ITEMS.forEach(([id, n], i) => inv[i] = { id, n });
   return {
     v: 1, mapV: MAP_V, name: name || 'Fazenda Br', day: 1, year: 1, time: DAY_START, money: 500,
-    energy: MAX_ENERGY, water: MAX_WATER, weather: 'sol', tomorrow: 'sol', mes: 0,
+    energy: MAX_ENERGY, water: MAX_WATER, weather: 'sol', tomorrow: 'sol', mes: 0, v13: true,
     inv, sel: 0, objs: m.objs, soil: new Map(),
     px: SPAWN.x, py: SPAWN.y, dir: 'down', stats: { colheitas: 0 }, autoTool: true
   };
@@ -123,7 +123,20 @@ function loadGame() {
       if (d.py < (HOUSE.y + HOUSE.h) * 16 + 4 && d.px > HOUSE.x * 16 - 8 && d.px < (HOUSE.x + HOUSE.w) * 16 + 8) { d.px = SPAWN.x; d.py = SPAWN.y; }
       d.mapV = 4; d.novidadesV10 = true;
     }
+    if (!d.v13) { // v13: arbustos com espécie, sem sementes de plantio, poço novo
+      for (const [k, o] of d.objs) if (o.t === 'arbusto' && !o.esp) { const [x, y] = unkey(k); o.esp = especieArbusto(x, y); o.frutos = o.stage >= 4 && o.esp !== 'verde' ? 2 : 0; }
+      for (const s of d.soil.values()) if (s.crop) s.crop = null;
+      { const pocos = new Set([...d.objs].filter(([k, o]) => o.t === 'poco').map(([k]) => k)); for (const [k, o] of [...d.objs]) if (pocos.has(k) || (o.t === 'parte' && pocos.has(key(o.ax, o.ay)))) d.objs.delete(k); }
+      const livre = (x, y) => { const o = d.objs.get(key(x, y)); return !o || ['tuft', 'flor', 'weed', 'twig', 'stone'].includes(o.t); };
+      if ([[0, 0], [1, 0], [0, 1], [1, 1]].every(([dx, dy]) => livre(POCO.x + dx, POCO.y + dy))) {
+        d.objs.set(key(POCO.x, POCO.y), { t: 'poco' }); for (const [dx, dy] of [[1, 0], [0, 1], [1, 1]]) d.objs.set(key(POCO.x + dx, POCO.y + dy), { t: 'parte', ax: POCO.x, ay: POCO.y });
+        for (const [dx, dy] of [[0, 0], [1, 0], [0, 1], [1, 1]]) d.soil.delete(key(POCO.x + dx, POCO.y + dy));
+      }
+      d.v13 = true; d.novidadesV13 = true;
+    }
+    d.inv = d.inv.map(sl => sl && ITEMS[sl.id] ? sl : null); // itens que saíram do jogo (sementes de plantio)
     if (d.mapV === 4) { quintalV12(d.objs, d.soil); d.mapV = MAP_V; d.novidadesV12 = true; } // v12: casa maior, sem cerca no quintal
+    for (const [k, o] of [...d.objs]) if (o.t === 'parte' && !d.objs.has(key(o.ax, o.ay))) d.objs.delete(k); // pedaço solto sem a peça principal
     if (d.mapV !== MAP_V) { d.objs = buildMap().objs; d.soil = new Map(); d.px = SPAWN.x; d.py = SPAWN.y; d.mapV = MAP_V; d.mapaNovo = true; }
     return d;
   } catch (e) { return null; }
@@ -406,6 +419,7 @@ function interact(fromUse = false) {
   // porta de casa
   if (tx === HOUSE.doorX && ty === HOUSE.doorY) { UI.askSleep(); return; }
   if (o && o.t === 'sign') { UI.message(SIGNS[o.text]); return; }
+  if (o && o.t === 'arbusto' && o.stage >= 4 && o.esp && o.esp !== 'verde') { colherAmoras(o, tx, ty); return; }
   if (o && o.t === 'quebrada') { UI.message('Camionete velha, quebrada.\nAinda não liga… um dia ela volta a funcionar.'); return; }
   if (o && o.t === 'poco') {
     const it = selItem();
@@ -537,6 +551,7 @@ function newDay() {
       else if (o.stage === 4 && !o.seed && Math.random() < 0.5) o.seed = true; // sacudir a árvore dá a semente
     } else if (o.t === 'arbusto') {
       if (o.stage < 4 && Math.random() < 0.2) o.stage++;
+      else if (o.stage === 4 && o.esp && o.esp !== 'verde' && (o.frutos || 0) < 5 && Math.random() < 0.55) o.frutos = (o.frutos || 0) + 1; // amoras amadurecem aos poucos
     } else if (o.t === 'ftree') {
       o.age++;
       if (o.age >= 28 && o.fruit < 3) o.fruit++;
@@ -760,7 +775,7 @@ function smartAct(tx, ty, repeat = false) {
   const k = key(tx, ty), s = S.soil.get(k), o = S.objs.get(k);
   let it = selItem();
   const ready = s && s.crop && s.crop.days >= CROPS[s.crop.id].total;
-  const special = (tx === HOUSE.doorX && ty === HOUSE.doorY) || (o && (o.t === 'sign' || (o.t === 'ftree' && o.fruit > 0) || (o.t === 'tree' && o.stage === 4 && o.kind === 'palmeira' && o.cocos > 0) || o.t === 'quebrada' || (o.t === 'parte' && S.objs.get(key(o.ax, o.ay)) && S.objs.get(key(o.ax, o.ay)).t === 'quebrada')));
+  const special = (tx === HOUSE.doorX && ty === HOUSE.doorY) || (o && (o.t === 'sign' || (o.t === 'ftree' && o.fruit > 0) || (o.t === 'tree' && o.stage === 4 && o.kind === 'palmeira' && o.cocos > 0) || o.t === 'quebrada' || (o.t === 'arbusto' && o.stage >= 4 && o.frutos > 0) || (o.t === 'parte' && S.objs.get(key(o.ax, o.ay)) && S.objs.get(key(o.ax, o.ay)).t === 'quebrada')));
   if (!repeat && (ready || special)) { interact(); HOLD.on = false; return; }
   // árvore adulta: com ferramenta na mão, troca para o machado e corta; sem ferramenta, sacode
   if (!repeat && o && o.t === 'tree' && o.stage === 4 && !(it && it.cat === 'ferramenta' && S.autoTool) && !(it && it.tool === 'axe')) { interact(); return; }

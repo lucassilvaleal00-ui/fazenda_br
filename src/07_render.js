@@ -98,7 +98,7 @@ function objSprite(o, tx, ty) {
     case 'arbusto': { const im = o.stage >= 4 ? bushImg(0, 0, o.v) : SPR.bushStage ? SPR.bushStage[o.stage - 1] : SPR.bush; return [im, X + 8 - (im.width >> 1), Y + 16 - im.height]; }
     case 'quebrada': { const im = SPR.quebrada || SPR.stump; return [im, X + 16 - (im.width >> 1), Y + 48 - im.height]; }
     case 'pot': return null;
-    case 'poco': return [SPR.poco, X, Y + 32 - 48];
+    case 'poco': return [SPR.poco, X + 16 - (SPR.poco.width >> 1), Y + 33 - SPR.poco.height];
     case 'portao': { const im = portaoSprite(o, tx, ty); return o.d === 'v' ? [im, X - 16, Y - 32] : [im, X, Y - 16]; }
     case 'parte': return null;
     case 'tocao': return [SPR.tocao || SPR.stump, X, Y];
@@ -221,7 +221,7 @@ function render(dt) {
       ctx.drawImage(d.img, -d.img.width / 2, -d.img.height);
       if (d.o && d.o.cocos) cocosNoPe(ctx, d.o, d.tx, d.ty, -d.img.width / 2, -d.img.height);
       ctx.restore();
-    } else ctx.drawImage(d.img, d.x + ox, d.y);
+    } else { ctx.drawImage(d.img, d.x + ox, d.y); if (d.o && d.o.t === 'arbusto' && d.o.frutos) bagasNoArbusto(ctx, d); }
     if (d.o && d.o.t === 'ftree' && d.o.age >= 28 && d.o.fruit > 0) ctx.drawImage(SPR.treeFruit[d.o.kind][d.o.fruit - 1], d.x, d.y);
     ctx.globalAlpha = 1;
   }
@@ -243,6 +243,10 @@ function render(dt) {
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   const clima = desenharClima(ctx, dt);
   const night = clima.nt, rain = clima.cf > 0;
+  { // faróis e lanternas dos carros quando escurece
+    const luz = Math.max(night, nuvens() * 0.7);
+    if (luz > 0.1) { ctx.setTransform(sc, 0, 0, sc, -cx * sc, -cy * sc); luzesCarros(ctx, Math.min(1, luz * 1.3)); ctx.setTransform(1, 0, 0, 1, 0, 0); }
+  }
   if (night > 0.2) { // janelas acesas
     ctx.setTransform(sc, 0, 0, sc, -cx * sc, -cy * sc);
     ctx.globalAlpha = Math.min(1, night * 1.2);
