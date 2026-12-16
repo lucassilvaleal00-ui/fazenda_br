@@ -1,9 +1,17 @@
-// ===== Fazenda Br — mapa da fazenda (80 x 65) =====
-const MW = 80, MH = 65;
-const G = { DIRT: 0, GRASS: 1, PATH: 2, WATER: 3, CLIFF: 4, PLAT: 5, FOREST: 6, YARD: 7, COBBLE: 8 };
+// ===== Fazenda Br — mapa da fazenda (160 x 124: o dobro da largura e da altura da fazenda padrão) =====
+// Desenho do usuário: casa no alto à direita, suporte de leite ao lado, estradinha na frente da casa,
+// estrada principal à direita (vai do norte ao sul), rio grande embaixo com ponte de madeira,
+// lago à esquerda e mata fechando as bordas.
+const MW = 160, MH = 124;
+const MAP_V = 2;
+const G = { DIRT: 0, GRASS: 1, PATH: 2, WATER: 3, CLIFF: 4, PLAT: 5, FOREST: 6, YARD: 7, COBBLE: 8, ROAD: 9, BRIDGE: 10 };
 const BLOCK_GROUND = new Set([G.WATER, G.CLIFF, G.PLAT, G.FOREST]);
 
-const HOUSE = { x: 62, y: 4, w: 7, h: 6, doorX: 65, doorY: 9 };
+const ROAD = { x0: 144, x1: 149 };          // estrada principal (6 quadrados de largura)
+const RIVER = { y0: 104, y1: 110 };         // rio grande
+const HOUSE = { x: 127, y: 5, w: 7, h: 6, doorX: 130, doorY: 10 };
+const MILK = { x: 136, y: 9 };              // suporte de galões (2 quadrados de largura)
+const LANE_Y = 13;                          // estradinha na frente da casa (y 13 e 14)
 
 function smoothNoise(x, y, scale, seed) {
   const fx = x / scale, fy = y / scale;
@@ -20,34 +28,25 @@ function buildMap() {
   const set = (x, y, v) => { if (x >= 0 && y >= 0 && x < MW && y < MH) ground[idx(x, y)] = v; };
   const get = (x, y) => (x < 0 || y < 0 || x >= MW || y >= MH) ? G.FOREST : ground[idx(x, y)];
 
-  // borda de mata irregular
+  // mata fechando as bordas: em cima, à esquerda, depois da estrada e depois do rio
   for (let y = 0; y < MH; y++) for (let x = 0; x < MW; x++) {
     const n = smoothNoise(x, y, 5, 7) * 2.5;
-    if (x < 2 + n || x > MW - 3 - n || y < 2 + n * 0.6 || y > MH - 3 - n) set(x, y, G.FOREST);
+    if (x < 3 + n || y < 3 + n * 0.6 || x > ROAD.x1 + 1 || y > RIVER.y1 + 1 + n * 0.5) set(x, y, G.FOREST);
   }
-  // planalto no alto (penhasco ao norte) e bloco a noroeste
-  for (let x = 2; x < 52; x++) {
-    const depth = 6 + Math.round(smoothNoise(x, 0, 6, 3) * 2);
-    for (let y = 2; y < depth; y++) set(x, y, G.PLAT);
-    set(x, depth, G.CLIFF); set(x, depth + 1, G.CLIFF);
+  // faixa de grama entre a fazenda e a estrada
+  for (let y = 0; y <= RIVER.y1 + 1; y++) for (let x = ROAD.x0 - 3; x < ROAD.x0; x++) set(x, y, G.GRASS);
+  // rio grande (margem um pouco irregular)
+  for (let x = 0; x < MW; x++) {
+    const top = RIVER.y0 + Math.round(smoothNoise(x, 0, 6, 41) * 1.6 - 0.8), bot = RIVER.y1 + Math.round(smoothNoise(x, 9, 6, 42) * 1.6 - 0.8);
+    for (let y = top; y <= bot; y++) set(x, y, G.WATER);
   }
-  for (let y = 2; y < 30; y++) {
-    const w = 9 + Math.round(smoothNoise(0, y, 5, 4) * 2);
-    for (let x = 2; x < w; x++) set(x, y, G.PLAT);
-  }
-  for (let x = 2; x < 11; x++) { set(x, 30, G.CLIFF); set(x, 31, G.CLIFF); }
-  // trilha norte
-  for (let y = 0; y < 11; y++) for (let x = 38; x <= 40; x++) set(x, y, G.PATH);
-
-  // quintal da casa
-  for (let y = 3; y < 15; y++) for (let x = 54; x < 77; x++) set(x, y, G.YARD);
-  for (let y = 10; y < 14; y++) set(65, y, G.COBBLE);
-  for (let x = 55; x < 80; x++) { set(x, 13, G.PATH); set(x, 14, G.PATH); }
-  for (let y = 14; y < 18; y++) for (let x = 64; x <= 66; x++) set(x, y, G.PATH);
-  // saída sudoeste
-  for (let y = 56; y < MH; y++) for (let x = 5; x <= 7; x++) set(x, y, G.PATH);
-
-  // lagos
+  // estrada principal, de cima a baixo, com ponte sobre o rio
+  for (let y = 0; y < MH; y++) for (let x = ROAD.x0; x <= ROAD.x1; x++) set(x, y, get(x, y) === G.WATER ? G.BRIDGE : G.ROAD);
+  // quintal da casa e estradinha da frente
+  for (let y = 3; y < LANE_Y; y++) for (let x = 118; x < ROAD.x0 - 3; x++) set(x, y, G.YARD);
+  for (let y = HOUSE.doorY + 1; y < LANE_Y; y++) set(HOUSE.doorX, y, G.COBBLE);
+  for (let x = 112; x < ROAD.x0; x++) { set(x, LANE_Y, G.PATH); set(x, LANE_Y + 1, G.PATH); }
+  // lago à esquerda, no alto
   const pond = (cx, cy, rx, ry, seed) => {
     for (let y = Math.floor(cy - ry - 2); y <= cy + ry + 2; y++) for (let x = Math.floor(cx - rx - 2); x <= cx + rx + 2; x++) {
       const a = Math.atan2(y - cy, x - cx);
@@ -56,76 +55,69 @@ function buildMap() {
       if (dx * dx + dy * dy <= 1) set(x, y, G.WATER);
     }
   };
-  pond(70, 37, 3.6, 2.6, 11);
-  pond(40, 54, 7.5, 4.5, 12);
-
+  pond(36, 30, 12, 9, 12);
   // manchas de grama sobre a terra
   for (let y = 0; y < MH; y++) for (let x = 0; x < MW; x++) {
-    if (get(x, y) === G.DIRT && smoothNoise(x, y, 7, 21) > 0.6) set(x, y, G.GRASS);
+    if (get(x, y) === G.DIRT && smoothNoise(x, y, 7, 21) > 0.55) set(x, y, G.GRASS);
   }
 
   // ---------- objetos ----------
   const objs = new Map();
-  const decor = []; // árvores da mata (só enfeite)
+  const decor = []; // árvores e arbustos da mata (só enfeite)
   const k = (x, y) => x + ',' + y;
   const rnd = makeRng(2026);
-  const reserved = new Set();
-  const reserve = (x0, y0, w, h) => { for (let y = y0; y < y0 + h; y++) for (let x = x0; x < x0 + w; x++) reserved.add(k(x, y)); };
-  reserve(36, 8, 7, 4); // chegada da trilha norte
+  const pick = (list) => { let t = rnd() * list.reduce((a, b) => a + b[1], 0); for (const [k2, w] of list) { if ((t -= w) < 0) return k2; } return list[0][0]; };
+  const ARV = [['jatoba', 4], ['pau_brasil', 3], ['paineira', 1.5], ['ipe', 1.5], ['ipe_roxo', 1.5], ['palmeira', 1]];
 
-  // cercas do quintal
-  for (let x = 54; x < 77; x++) if (x < 63 || x > 67) objs.set(k(x, 15), { t: 'fence', d: 'h' });
-  for (let y = 3; y < 13; y++) objs.set(k(54, y), { t: 'fence', d: 'v' });
-  objs.set(k(54, 15), { t: 'fence', d: 'p' });
-  objs.set(k(61, 9), { t: 'pot' }); objs.set(k(69, 9), { t: 'pot' });
-  objs.set(k(41, 9), { t: 'sign', text: 'norte' });
-  objs.set(k(76, 12), { t: 'sign', text: 'leste' });
-  objs.set(k(8, 57), { t: 'sign', text: 'sul' });
+  // cerca do quintal, vasos, suporte de leite e placas
+  for (let x = 118; x < ROAD.x0 - 3; x++) if (x < HOUSE.doorX - 1 || x > HOUSE.doorX + 1) objs.set(k(x, LANE_Y - 1), { t: 'fence', d: 'h' });
+  for (let y = 3; y < LANE_Y - 1; y++) objs.set(k(117, y), { t: 'fence', d: 'v' });
+  objs.set(k(117, LANE_Y - 1), { t: 'fence', d: 'p' });
+  objs.set(k(HOUSE.x - 1, HOUSE.doorY), { t: 'pot' }); objs.set(k(HOUSE.x + HOUSE.w, HOUSE.doorY), { t: 'pot' });
+  objs.set(k(MILK.x, MILK.y), { t: 'leite', n: 0 }); objs.set(k(MILK.x + 1, MILK.y), { t: 'parte', ax: MILK.x, ay: MILK.y });
+  objs.set(k(ROAD.x0 - 2, LANE_Y - 1), { t: 'sign', text: 'estrada' });
 
-  const pick = (rnd, list) => { let t = rnd() * list.reduce((a, b) => a + b[1], 0); for (const [k2, w] of list) { if ((t -= w) < 0) return k2; } return list[0][0]; };
-  const nearTree = (x, y) => {
-    for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) {
-      const o = objs.get(k(x + dx, y + dy)); if (o && (o.t === 'tree')) return true;
-    }
-    return false;
-  };
+  // mata das bordas
   for (let y = 0; y < MH; y++) for (let x = 0; x < MW; x++) {
-    const g = get(x, y);
-    if (g === G.FOREST) {
-      if (rnd() < 0.42 && !decor.some(d => Math.abs(d.x - x) < 2 && Math.abs(d.y - y) < 2)) decor.push({ x, y, kind: pick(rnd, [['jatoba', 4], ['pau_brasil', 3], ['pinheiro', 3], ['paineira', 1], ['ipe', 1.2], ['ipe_roxo', 1.2]]), bush: rnd() < 0.3 });
+    if (get(x, y) !== G.FOREST) continue;
+    if (rnd() < 0.42 && !decor.some(d => Math.abs(d.x - x) < 2 && Math.abs(d.y - y) < 2)) decor.push({ x, y, kind: pick(ARV), bush: rnd() < 0.3 });
+  }
+
+  // a fazenda toda tomada pela natureza, como no começo do Stardew
+  const livre = (x, y) => { const g = get(x, y); return (g === G.DIRT || g === G.GRASS) && !objs.has(k(x, y)); };
+  const perto = (x, y, r, fn) => { for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) if (fn(get(x + dx, y + dy), objs.get(k(x + dx, y + dy)))) return true; return false; };
+  const nearHome = (x, y) => x > 108 && y < 22;
+  const grande = (x, y, t, extra) => {
+    if (![[0, 0], [1, 0], [0, 1], [1, 1]].every(([dx, dy]) => livre(x + dx, y + dy))) return false;
+    objs.set(k(x, y), Object.assign({ t, hp: 10 }, extra));
+    for (const [dx, dy] of [[1, 0], [0, 1], [1, 1]]) objs.set(k(x + dx, y + dy), { t: 'parte', ax: x, ay: y });
+    return true;
+  };
+  for (let y = 3; y < RIVER.y0; y++) for (let x = 3; x < ROAD.x0 - 3; x++) {
+    if (!livre(x, y)) continue;
+    const agua = perto(x, y, 1, g => g === G.WATER);
+    const casa = nearHome(x, y);
+    const mata = smoothNoise(x, y, 9, 31);
+    // árvores em bosques
+    const pArv = casa ? 0 : mata > 0.68 ? 0.38 : mata > 0.55 ? 0.1 : 0.02;
+    if (!agua && rnd() < pArv && !perto(x, y, 1, (g, o) => o && (o.t === 'tree' || o.t === 'parte' || o.t === 'tocao' || o.t === 'tora' || o.t === 'pedrao'))) {
+      objs.set(k(x, y), { t: 'tree', kind: pick(ARV), stage: 4, hp: 10 });
       continue;
     }
-    if (g === G.PLAT) {
-      if (rnd() < 0.14 && !decor.some(d => Math.abs(d.x - x) < 2 && Math.abs(d.y - y) < 2)) decor.push({ x, y, kind: pick(rnd, [['palmeira', 3], ['pinheiro', 2], ['ipe', 1], ['ipe_roxo', 1], ['paineira', 1]]) });
-      continue;
-    }
-    if (g !== G.DIRT && g !== G.GRASS) continue;
-    const key = k(x, y);
-    if (reserved.has(key) || objs.has(key)) continue;
-    // perto da água não nasce árvore
-    let nearWater = false;
-    for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) if (get(x + dx, y + dy) === G.WATER) nearWater = true;
-    const forestN = smoothNoise(x, y, 9, 31);
-    const nearHome = x > 46 && y < 28;
-    const treeChance = nearHome ? 0 : forestN > 0.7 ? 0.4 : forestN > 0.58 ? 0.08 : 0.01;
-    if (!nearWater && rnd() < treeChance && !nearTree(x, y) && get(x, y - 1) !== G.CLIFF) {
-      const kind = pick(rnd, [['jatoba', 3], ['pinheiro', 2], ['ipe', 2], ['ipe_roxo', 2], ['paineira', 1], ['pau_brasil', 2], ['palmeira', 1.5]]);
-      objs.set(key, { t: 'tree', kind, stage: 4, hp: 10 });
-      continue;
-    }
-    const debrisChance = nearHome ? 0.12 : 0.3;
     const r = rnd();
-    if (r < debrisChance) {
-      const q = rnd();
-      let o;
-      if (q < 0.4) o = { t: 'weed', v: (rnd() * 3) | 0 };
-      else if (q < 0.65) o = { t: 'stone', v: (rnd() * 6) | 0 };
-      else if (q < 0.86) o = { t: 'twig' };
-      else if (q < 0.94) o = { t: 'stump', hp: 5 };
-      else o = { t: 'boulder', hp: 5 };
-      objs.set(key, o);
-    } else if (r < debrisChance + 0.06) {
-      objs.set(key, { t: 'tuft', v: (rnd() * 3) | 0, n: 2 + ((rnd() * 3) | 0) });
+    // peças grandes de 2x2: toco grande, tora caída e pedra grande
+    if (!casa && r < 0.012) { const q = rnd(); if (q < 0.35) grande(x, y, 'tocao'); else if (q < 0.6) grande(x, y, 'tora'); else grande(x, y, 'pedrao', { v: (rnd() * 3) | 0 }); continue; }
+    const dens = casa ? 0.12 : 0.42;
+    if (r < dens) {
+      const q = rnd(); let o;
+      if (q < 0.26) o = { t: 'weed', v: (rnd() * 3) | 0 };
+      else if (q < 0.48) o = { t: 'tuft', v: (rnd() * 3) | 0, n: 2 + ((rnd() * 3) | 0) };
+      else if (q < 0.66) o = { t: 'stone', v: (rnd() * 6) | 0 };
+      else if (q < 0.8) o = { t: 'twig' };
+      else if (q < 0.9) o = { t: 'arbusto', stage: 4, v: (rnd() * 9) | 0 };
+      else if (q < 0.96) o = { t: 'stump', hp: 5 };
+      else o = { t: 'stone', v: (rnd() * 6) | 0 };
+      objs.set(k(x, y), o);
     }
   }
   decor.sort((a, b) => a.y - b.y);

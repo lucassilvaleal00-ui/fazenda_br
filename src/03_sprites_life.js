@@ -388,7 +388,7 @@ function tocoDaArvore(tree) {
 }
 
 function buildAllSprites() {
-  buildTerrain(); buildDebris(); buildHouse(); buildTrees(); buildCrops(); buildIcons(); buildPlayer();
+  buildTerrain(); buildDebris(); buildHouse(); buildTrees(); buildCrops(); buildIcons(); buildPlayer(); buildEstrada();
   // árvores de enfeite: usa os PNGs quando carregaram
   SPR.tree.pinheiro = SPR.tree.pinheiro || SPR.tree.jatoba;
   SPR.treeVar = {};

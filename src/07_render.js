@@ -41,6 +41,8 @@ function groundSprite(x, y) {
     case G.FOREST: return SPR.forest[v];
     case G.CLIFF: return W.get(x, y - 1) === G.CLIFF ? SPR.cliffMid[v & 1] : SPR.cliffTop[v & 1];
     case G.WATER: return null;
+    case G.ROAD: return (x === ROAD.x0 + 1 || x === ROAD.x1 - 1) ? SPR.roadTrack : SPR.road[v];
+    case G.BRIDGE: return x === ROAD.x0 ? SPR.bridge.l : x === ROAD.x1 ? SPR.bridge.r : SPR.bridge.m;
   }
   return SPR.dirt[0];
 }
@@ -79,6 +81,11 @@ function objSprite(o, tx, ty) {
     case 'tuft': { const im = SPR.tuftN[Math.min(4, o.n || 4)][o.v || 0]; return [im, X + 8 - (im.width >> 1), Y + 16 - im.height]; }
     case 'arbusto': { const im = o.stage >= 4 ? bushImg(0, 0, o.v) : SPR.bushStage ? SPR.bushStage[o.stage - 1] : SPR.bush; return [im, X + 8 - (im.width >> 1), Y + 16 - im.height]; }
     case 'pot': return [SPR.pot, X, Y];
+    case 'parte': return null;
+    case 'tocao': return [SPR.tocao || SPR.stump, X, Y];
+    case 'tora': return [SPR.tora || SPR.stump, X, Y];
+    case 'pedrao': return [SPR.pedrao ? SPR.pedrao[(o.v || 0) % SPR.pedrao.length] : SPR.boulder, X, Y];
+    case 'leite': return [SPR.suporteN[Math.min(6, o.n || 0)], X, Y + 16 - 24];
     case 'sign': return [SPR.sign, X, Y - 16];
     case 'fence': return [o.d === 'h' ? SPR.fenceH : o.d === 'v' ? SPR.fenceV : SPR.fencePost, X, Y - 16];
     case 'tree': return o.stage >= 4 ? [treeImg(o.kind, X / 16, Y / 16), X - 16, Y + 16 - 80, true] : [SPR.treeYoung[o.kind][o.stage], X, Y - 16];
@@ -140,12 +147,12 @@ function render(dt) {
 
   // lista de coisas para desenhar em ordem de profundidade
   const list = [];
-  for (let y = y0; y <= y1; y++) for (let x = x0 - 1; x <= x1 + 1; x++) {
+  for (let y = y0 - 1; y <= y1; y++) for (let x = x0 - 1; x <= x1 + 1; x++) {
     const k = key(x, y);
     const o = S.objs.get(k);
     if (o) {
       const sp = objSprite(o, x, y);
-      if (sp) list.push({ z: y * 16 + 15 + (o.t === 'tuft' ? -8 : 0), img: sp[0], x: sp[1], y: sp[2], big: sp[3], k, o, tx: x, ty: y });
+      if (sp) list.push({ z: y * 16 + 15 + (o.t === 'tuft' ? -8 : 0) + (o.t === 'tocao' || o.t === 'tora' || o.t === 'pedrao' ? 16 : 0), img: sp[0], x: sp[1], y: sp[2], big: sp[3], k, o, tx: x, ty: y });
     }
     const s = S.soil.get(k);
     if (s && s.crop) list.push({ z: y * 16 + 14, img: SPR.crop[s.crop.id][cropStage(s.crop.id, s.crop.days)], x: x * 16, y: y * 16 - 16, k });
@@ -156,6 +163,7 @@ function render(dt) {
     else list.push({ z: d.y * 16 + 15, img: treeImg(d.kind, d.x, d.y), x: d.x * 16 - 16, y: d.y * 16 + 16 - 80, big: true });
   }
   list.push({ z: (HOUSE.y + HOUSE.h) * 16 - 1, img: SPR.house, x: HOUSE.x * 16, y: HOUSE.y * 16, house: true });
+  for (const v of W.vehicles || []) list.push({ z: v.y + v.img.height, img: v.img, x: v.x, y: v.y });
   if (UI.started) list.push({ z: P1.y, player: true });
   list.sort((a, b) => a.z - b.z);
 

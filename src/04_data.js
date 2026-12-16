@@ -38,9 +38,9 @@ const ITEMS = {
   sem_paineira:   { name: 'Semente de Paineira', cat: 'semente_arvore', tree: 'paineira', price: 5, desc: 'Árvore de enfeite, de tronco barrigudo e flores rosa.' },
   sem_palmeira:   { name: 'Semente de Palmeira', cat: 'semente_arvore', tree: 'palmeira', price: 5, desc: 'Palmeira de enfeite. Não dá coco.' },
   sem_pau_brasil: { name: 'Semente de Pau-brasil', cat: 'semente_arvore', tree: 'pau_brasil', price: 5, desc: 'Árvore de enfeite, de copa verde fechada.' },
-  sem_pinheiro:   { name: 'Pinha', cat: 'semente_arvore', tree: 'pinheiro', price: 5, desc: 'Plante para nascer um pinheiro de enfeite.' },
   // materiais
   madeira: { name: 'Madeira', cat: 'material', price: 2, desc: 'Material de construção.' },
+  galao_leite: { name: 'Galão de leite', cat: 'produto', price: 300, desc: 'Coloque no suporte ao lado da casa: o caminhão do leite passa às 17h e paga por ele.' },
   pedra:   { name: 'Pedra', cat: 'material', price: 2, desc: 'Material de construção.' },
   fibra:   { name: 'Fibra', cat: 'material', price: 1, desc: 'Tirada do mato. Serve para trabalhos manuais.' },
   seiva:   { name: 'Seiva', cat: 'material', price: 2, desc: 'Líquido grudento das árvores.' }
@@ -79,13 +79,12 @@ const WILD_TREES = {
   jatoba:     { name: 'Jatobá', seed: 'sem_jatoba' },
   paineira:   { name: 'Paineira', seed: 'sem_paineira' },
   palmeira:   { name: 'Palmeira', seed: 'sem_palmeira' },
-  pau_brasil: { name: 'Pau-brasil', seed: 'sem_pau_brasil' },
-  pinheiro:   { name: 'Pinheiro', seed: 'sem_pinheiro' }
+  pau_brasil: { name: 'Pau-brasil', seed: 'sem_pau_brasil' }
 };
-const TREE_PETAL = { ipe: '#f0c23a', ipe_roxo: '#d87abc', paineira: '#f59ab8', jatoba: '#357233', palmeira: '#5fac4a', pau_brasil: '#4a8f3b', pinheiro: '#2f7a3a' };
+const TREE_PETAL = { ipe: '#f0c23a', ipe_roxo: '#d87abc', paineira: '#f59ab8', jatoba: '#357233', palmeira: '#5fac4a', pau_brasil: '#4a8f3b' };
 // nomes antigos (saves da v1/v2)
-const OLD_TREES = { jequitiba: 'jatoba', araucaria: 'pinheiro' };
-const OLD_ITEMS = { pinhao: 'sem_pinheiro', sem_jequitiba: 'sem_jatoba' };
+const OLD_TREES = { jequitiba: 'jatoba', araucaria: 'jatoba', pinheiro: 'jatoba' };
+const OLD_ITEMS = { pinhao: 'sem_jatoba', sem_jequitiba: 'sem_jatoba', sem_pinheiro: 'sem_jatoba' };
 const FRUIT_TREES = {
   jabuticabeira: { name: 'Jabuticabeira', fruit: 'jabuticaba' },
   cajueiro:      { name: 'Cajueiro', fruit: 'caju' }
@@ -95,11 +94,13 @@ const START_ITEMS = [
   ['enxada', 1], ['regador', 1], ['machado', 1], ['picareta', 1], ['foice', 1],
   ['sem_alface', 15], ['sem_cenoura', 10], ['sem_couve', 5], ['sem_batatadoce', 5],
   ['sem_mandioca', 5], ['sem_feijao', 5], ['sem_morango', 5], ['sem_margarida', 5],
-  ['muda_jabuticabeira', 1], ['muda_cajueiro', 1], ['sem_ipe', 1], ['sem_ipe_roxo', 1]
+  ['muda_jabuticabeira', 1], ['muda_cajueiro', 1],
+  ['sem_ipe', 2], ['sem_ipe_roxo', 2], ['sem_jatoba', 2], ['sem_paineira', 2], ['sem_palmeira', 2], ['sem_pau_brasil', 2]
 ];
 
 const DAYS_PT = ['Seg.', 'Ter.', 'Qua.', 'Qui.', 'Sex.', 'Sáb.', 'Dom.'];
 const SIGNS = {
+  estrada: 'Estrada da Vila Palmeiras.\nO caminhão do leite passa todo dia às 17h e leva os galões do suporte ao lado da casa.',
   norte: 'Trilha do Morro — em breve.',
   leste: 'Vila Palmeiras — em breve.\n(Ali vai ficar o mercadinho de sementes.)',
   sul: 'Mata do Riacho — em breve.'

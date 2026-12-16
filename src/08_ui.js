@@ -326,6 +326,7 @@ function startPlaying(state) {
   $('title').classList.remove('show');
   document.body.classList.add('playing');
   UI.refreshHotbar(); UI.refreshStatus();
+  if (state.mapaNovo) { state.mapaNovo = false; UI.dialog('<div class="big">Fazenda nova!</div>O mapa da fazenda foi redesenhado e ficou muito maior: casa perto da estrada, suporte de leite, lago, rio grande e mata em volta. Sua mochila, o dinheiro e o dia continuam os mesmos; a terra arada e as plantações do mapa antigo ficaram para trás.', [['Vamos lá!']]); }
   if (state.day === 1 && state.time === DAY_START && !state.seenHelp) {
     state.seenHelp = true;
     UI.dialog(`<div class="big">Bem-vindo à Fazenda Br!</div>A fazenda do seu avô está tomada pelo mato. ${IS_TOUCH ? 'Toque no mapa para andar e toque nas coisas ao lado do personagem para usar a ferramenta.' : 'Clique no mapa para andar e clique ao lado do personagem para usar a ferramenta.'}<br><br>Prepare a terra com a <b>enxada</b>, plante as sementes e regue todo dia. A porta da casa serve para dormir.`, [['Vamos lá!'], ['Como jogar', () => UI.help(), 'sec']]);
