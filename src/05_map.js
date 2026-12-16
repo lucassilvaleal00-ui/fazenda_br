@@ -125,7 +125,7 @@ function buildMap() {
       else o = { t: 'boulder', hp: 5 };
       objs.set(key, o);
     } else if (r < debrisChance + 0.06) {
-      objs.set(key, { t: 'tuft', v: (rnd() * 3) | 0 });
+      objs.set(key, { t: 'tuft', v: (rnd() * 3) | 0, n: 2 + ((rnd() * 3) | 0) });
     }
   }
   decor.sort((a, b) => a.y - b.y);

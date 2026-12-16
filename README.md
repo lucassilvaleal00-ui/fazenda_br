@@ -14,6 +14,8 @@ Jogo de fazenda em pixel art com tema brasileiro, feito para jogar no navegador 
 - Cultivos da primavera: alface, cenoura, batata-doce, couve, mandioca, feijão, morango e margarida
 - Árvores de enfeite (não dão fruto): ipê-amarelo, ipê-roxo, jatobá, paineira, palmeira, pau-brasil e pinheiro, com várias versões de cada. Cortadas, dão madeira e às vezes a semente
 - Crescimento como no Stardew: semente, broto, muda, arbusto e árvore; 20% de chance por dia de passar de fase; não vira árvore adulta colada em outra árvore adulta
+- A floresta cresce sozinha (regras do Stardew): cada árvore adulta tem 15% de chance por noite de plantar uma semente a até 3 quadrados; árvore adulta pode ter semente para cair ao sacudir (5% por dia); cortada, dá 0 a 2 sementes
+- Capim (1 a 4 tufos): 65% de chance por noite de crescer; o capim cheio espalha para os 4 lados (25% em cada)
 - Desenhos das árvores e mudas: imagem enviada pelo dono do projeto, reduzida para o tamanho do jogo (src/00_arvores_png.js)
 - Árvores frutíferas: jabuticabeira e cajueiro
 - Terra arada: clara quando seca, bem escura quando molhada. Terra regada não some; terra vazia e seca há mais de 2 dias tem 50% de chance de sumir a cada noite

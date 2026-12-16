@@ -76,7 +76,7 @@ function objSprite(o, tx, ty) {
     case 'twig': return [SPR.twig, X, Y];
     case 'stump': case 'treestump': return [SPR.stump, X, Y];
     case 'boulder': return [SPR.boulder, X, Y];
-    case 'tuft': return [SPR.tuft[o.v || 0], X, Y];
+    case 'tuft': return [SPR.tuftN[Math.min(4, o.n || 4)][o.v || 0], X, Y];
     case 'pot': return [SPR.pot, X, Y];
     case 'sign': return [SPR.sign, X, Y - 16];
     case 'fence': return [o.d === 'h' ? SPR.fenceH : o.d === 'v' ? SPR.fenceV : SPR.fencePost, X, Y - 16];

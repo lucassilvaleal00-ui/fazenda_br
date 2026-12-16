@@ -229,6 +229,16 @@ function buildDebris() {
       L(c, x, 15, x + lean, 15 - h, k % 3 === 0 ? RP.grass.d : k % 3 === 1 ? RP.grass.base : RP.grass.l);
     }
   }, RP.grass.dd));
+  // capim em 4 tamanhos (1 a 4 tufos), como no Stardew
+  SPR.tuftN = [null];
+  for (let n = 1; n <= 4; n++) SPR.tuftN.push([0, 1, 2].map(v => n === 4 ? SPR.tuft[v] : sprite(16, 16, c => {
+    const rnd = makeRng(1400 + v);
+    const blades = 2 + n * 2, spread = 3 + n * 2.2;
+    for (let k = 0; k < blades; k++) {
+      const x = 8 - spread / 2 + rnd() * spread, h = 3 + n + rnd() * (2 + n), lean = (rnd() - .5) * 3;
+      L(c, x, 15, x + lean, 15 - h, k % 3 === 0 ? RP.grass.d : k % 3 === 1 ? RP.grass.base : RP.grass.l);
+    }
+  }, RP.grass.dd)));
   SPR.sign = sprite(16, 32, c => {
     const w = RP.wood;
     R(c, 7, 19, 2, 12, w.d); P(c, 7, 19, w.base);

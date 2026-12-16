@@ -623,6 +623,16 @@ function buildDebris() {
       L(c, x, 15, x + lean, 15 - h, k % 3 === 0 ? RP.grass.d : k % 3 === 1 ? RP.grass.base : RP.grass.l);
     }
   }, RP.grass.dd));
+  // capim em 4 tamanhos (1 a 4 tufos), como no Stardew
+  SPR.tuftN = [null];
+  for (let n = 1; n <= 4; n++) SPR.tuftN.push([0, 1, 2].map(v => n === 4 ? SPR.tuft[v] : sprite(16, 16, c => {
+    const rnd = makeRng(1400 + v);
+    const blades = 2 + n * 2, spread = 3 + n * 2.2;
+    for (let k = 0; k < blades; k++) {
+      const x = 8 - spread / 2 + rnd() * spread, h = 3 + n + rnd() * (2 + n), lean = (rnd() - .5) * 3;
+      L(c, x, 15, x + lean, 15 - h, k % 3 === 0 ? RP.grass.d : k % 3 === 1 ? RP.grass.base : RP.grass.l);
+    }
+  }, RP.grass.dd)));
   SPR.sign = sprite(16, 32, c => {
     const w = RP.wood;
     R(c, 7, 19, 2, 12, w.d); P(c, 7, 19, w.base);
@@ -1305,7 +1315,7 @@ function buildMap() {
       else o = { t: 'boulder', hp: 5 };
       objs.set(key, o);
     } else if (r < debrisChance + 0.06) {
-      objs.set(key, { t: 'tuft', v: (rnd() * 3) | 0 });
+      objs.set(key, { t: 'tuft', v: (rnd() * 3) | 0, n: 2 + ((rnd() * 3) | 0) });
     }
   }
   decor.sort((a, b) => a.y - b.y);
@@ -1327,6 +1337,40 @@ let S = null; // estado salvo
 
 const key = (x, y) => x + ',' + y;
 const unkey = k => k.split(',').map(Number);
+
+// ---------- a floresta cresce sozinha (regras do Stardew Valley) ----------
+function livreParaNascer(x, y) {
+  if (x < 1 || y < 1 || x >= MW - 1 || y >= MH - 1) return false;
+  const k = key(x, y);
+  if (!tillable(x, y) || inHouse(x, y) || S.objs.has(k) || S.soil.has(k)) return false;
+  if (x === HOUSE.doorX && Math.abs(y - HOUSE.doorY) <= 2) return false;
+  return !W.decor.some(d => d.x === x && d.y === y);
+}
+function florestaCresce() {
+  const novos = [];
+  // árvores adultas: 15% de chance por noite de plantar uma semente a até 3 quadrados de distância
+  const adultas = [];
+  for (const [k, o] of S.objs) if (o.t === 'tree' && o.stage >= 4) { const [x, y] = unkey(k); adultas.push([x, y, o.kind]); }
+  for (const d of W.decor) if (!d.bush && WILD_TREES[d.kind]) adultas.push([d.x, d.y, d.kind]);
+  for (const [x, y, kind] of adultas) {
+    if (Math.random() >= 0.15) continue;
+    const nx = x + ((Math.random() * 7) | 0) - 3, ny = y + ((Math.random() * 7) | 0) - 3;
+    if (livreParaNascer(nx, ny) && !novos.some(n => n[0] === nx && n[1] === ny)) novos.push([nx, ny, { t: 'tree', kind, stage: 0, hp: 10 }]);
+  }
+  // capim: 65% de chance por noite de crescer; o capim cheio (4 tufos) espalha para os lados
+  for (const [k, o] of S.objs) {
+    if (o.t !== 'tuft' || Math.random() >= 0.65) continue;
+    o.n = o.n || 4;
+    if (o.n < 4) { o.n = Math.min(4, o.n + ((Math.random() * 3) | 0)); continue; }
+    const [x, y] = unkey(k);
+    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const nx = x + dx, ny = y + dy;
+      if (Math.random() < 0.25 && livreParaNascer(nx, ny) && !novos.some(n => n[0] === nx && n[1] === ny))
+        novos.push([nx, ny, { t: 'tuft', v: (Math.random() * 3) | 0, n: 1 + ((Math.random() * 2) | 0) }]);
+    }
+  }
+  for (const [x, y, o] of novos) S.objs.set(key(x, y), o);
+}
 
 function arvoreAdultaPerto(k) {
   const [x, y] = unkey(k);
@@ -1551,7 +1595,7 @@ function applyTool(tool, tx, ty) {
           SFX.fall();
           gain('madeira', 10 + ((Math.random() * 5) | 0), tx, ty);
           if (Math.random() < .5) gain('seiva', 1 + ((Math.random() * 2) | 0), tx, ty);
-          if (Math.random() < .6) gain(WILD_TREES[o.kind].seed, 1, tx, ty);
+          { const ns = (Math.random() * 3) | 0; if (ns) gain(WILD_TREES[o.kind].seed, ns, tx, ty); } // Stardew: 0 a 2 sementes
         }
         return;
       }
@@ -1607,8 +1651,9 @@ function interact(fromUse = false) {
   }
   if (o && o.t === 'tree' && o.stage === 4) {
     W.shakes.set(k, 0.4); SFX.rustle();
-    // árvore de enfeite: só balança e solta umas folhas/flores (não dá fruto)
+    // árvore de enfeite: balança e solta folhas/flores; às vezes cai uma semente (Stardew: 5% por dia)
     burst(tx * 16 + 8, ty * 16 - 30, TREE_PETAL[o.kind] || COL.grassL, 6);
+    if (o.seed) { o.seed = false; gain(WILD_TREES[o.kind].seed, 1, tx, ty); }
     return;
   }
   // plantar / comer com item na mão
@@ -1707,11 +1752,13 @@ function newDay() {
       o.shaken = false;
       // como no Stardew: 20% de chance por dia de passar de fase; não vira árvore adulta colada em outra árvore adulta
       if (o.stage < 4 && Math.random() < 0.2 && !(o.stage === 3 && arvoreAdultaPerto(k))) { o.stage++; if (o.stage === 4) o.hp = 10; }
+      else if (o.stage === 4 && !o.seed && Math.random() < 0.05) o.seed = true;
     } else if (o.t === 'ftree') {
       o.age++;
       if (o.age >= 28 && o.fruit < 3) o.fruit++;
     }
   }
+  florestaCresce();
   // o mato volta a nascer aos poucos
   for (let i = 0; i < 8; i++) {
     const x = 3 + ((Math.random() * (MW - 6)) | 0), y = 8 + ((Math.random() * (MH - 12)) | 0);
@@ -1956,7 +2003,7 @@ function objSprite(o, tx, ty) {
     case 'twig': return [SPR.twig, X, Y];
     case 'stump': case 'treestump': return [SPR.stump, X, Y];
     case 'boulder': return [SPR.boulder, X, Y];
-    case 'tuft': return [SPR.tuft[o.v || 0], X, Y];
+    case 'tuft': return [SPR.tuftN[Math.min(4, o.n || 4)][o.v || 0], X, Y];
     case 'pot': return [SPR.pot, X, Y];
     case 'sign': return [SPR.sign, X, Y - 16];
     case 'fence': return [o.d === 'h' ? SPR.fenceH : o.d === 'v' ? SPR.fenceV : SPR.fencePost, X, Y - 16];
