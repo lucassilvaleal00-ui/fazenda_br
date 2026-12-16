@@ -151,10 +151,10 @@ table.help td:first-child { color: #7a2e12; white-space: nowrap; }
 </style>
 <div id="inv" class="modal"><div class="panel">
   <h2>Mochila <span><button id="inv-sort" class="sec">Organizar</button><button id="inv-close">Fechar</button></span></h2>
-  <div class="lbl">Barra de itens (aparece embaixo da tela)</div>
-  <div id="gridHot" class="grid"></div>
-  <div class="lbl">Guardados</div>
-  <div id="gridRest" class="grid"></div>
+  <div class="lbl">Ferramentas</div>
+  <div id="gridFer" class="grid"></div>
+  <div class="lbl">Itens</div>
+  <div id="gridItens" class="grid"></div>
   <div id="inv-info"></div>
 </div></div>
 
@@ -1237,6 +1237,7 @@ function buildAllSprites() {
   aplicarV11();
   aplicarV12();
   aplicarV13();
+  aplicarV14();
   SPR.stumpVar = {};
   for (const kind in SPR.treeVar) SPR.stumpVar[kind] = SPR.treeVar[kind].map(tocoDaArvore);
 }
@@ -2136,6 +2137,112 @@ function luzesCarros(ctx, forca) {
   ctx.restore();
 }
 
+// ---- 03h_v14.js ----
+// ===== Fazenda Br v14 =====
+// borboletas (imagens enviadas pelo usuário), cogumelos (desenho original da skill, colhidos com a mão ou a enxada),
+// sementes que caem enterradas (só a enxada desenterra) e a mochila separada em ferramentas e itens.
+
+const BORBOLETAS_PNG = [["data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAA4AAAAKCAYAAACE2W/HAAABQ0lEQVR4XlWRv0rDUBTGv3tTrLoUmkFiugg2tQiuMYPFdCoIrsUncHXzDTo7mcEn8A3cLC614FRQoY1OjVmaQruoYHPlnPwxfnDh3Jzfvd93bkS32VFO5QtlXcK2DHHjVlBUo/eCwWIdlx0dw3GovqOY9yWCtusSB/sxRs+havQCtBxTDMchn7cdExgEyp+FcI+IkcATILyTtiKgtrtC3RDc+JjE/1yziyehwtTXuCf772uCis+5xo3oR3BsikOLavpGPWJIo/M9IW9f73i2ooVe/dsVa45uGcI7vYbMkGieuGKpsFFd5Se5XiZuxGSPlztdHR6jvKPxvJn0UhI90+iswW4kflVSyzGxuRXkEM1EcgtT2PcLeCmRR/VnKZnqbSh4FVVkckfKTy6mrOFhEODisc+nPL2tbMtAEE/z39RtdvAL4d+FxqD0zNAAAAAASUVORK5CYII=", "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAA4AAAAKCAYAAACE2W/HAAAA8UlEQVR4XmNkQAKbds1kON+48P/CyBDG+OVrGEwtxRlyFGwZ4pev+X/q6zfGrRcuwFUzImv0NjBgCNDk+P/3OxPDy9dguf9Scv/ASjZc/4GikQlZY5u7PpgrpyIOov6DCGlpSQaQQeldmchKUTXqdy5kMJNTZ/j18RNcEYhtqa7K4OeWjlsjCATK6qM4H5cYilNBYIIaN8OL198ZxEUZwBjEBomhAwzTwQGR6vz/9ZevYDbIj1496zHUYdgIClk2fj6wBhAGAVA0oQMMjddT4hikmfkgtkFpbACrH5/+/QSKeEZQQIFCVX7vMQalKX0o+gGADUzfEze1HgAAAABJRU5ErkJggg=="], ["data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAwAAAAKCAYAAACALL/6AAABKUlEQVR4XmP0tY38r6BhwOiXZMYAAq6Wjgy7j+/HYG+ad4rhwY0L/xl9bSMZrrEJ/P+lqgVWpKuqxMi8Ycl/EPtvQAzj5dv3wGy229cYvJQUGFkUNAwYTgmrgRWLOooyPGJg+P99mwCYz6nD/59fx5Dh9f7XDL9MZRj8/AUYGEHWZ9Ss+s9ZFg1WBJJk+/CE4ZeADNwQEPjetZRB69cHRkYQB+SsV/L6/x/IqIMleU7vYhCRlGeA8RWe3ASxGV92BDIwgRRsPrycwYyTkRFkMshZIP884+EGs0FiIDmQYhAAawABUAjAnCT15SsYg5yHLIeiIa8rDew8kIlfY20YxR5eBNsIBWA5FA2g8A/4+40RZLJiy1SwJCgoQWIgJ+MEuamdcDlkNgwAAOJhd9pF4fCOAAAAAElFTkSuQmCC", "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAwAAAAKCAYAAACALL/6AAAA0UlEQVR4XmNkQALhtlkMz2otGHi2/2Bw9l3HECbxj6E0XYVh5eFpcFWMyBpME6eCuP9FBFjBwm8+/GYQEWBl3N6fBlfGhGJD7GaG1yryDNdFpBi+eHKA2SzygshKUDUcvJQMkfz4luHxaSEw015vLm4NU91mM4jeecgg+voLWJPmm2cMJU47cGuQ09oFcjPDa1EeBgZ+YZBCFD+CAIofYB6FKgZ5+j+K8dg0hMduhpuqdOcqYRv2bg5i0OX+zqj55hmjaeM9dAuwg0fX3MAYGwAAURI/VtPdp5QAAAAASUVORK5CYII="], ["data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAwAAAAICAYAAADN5B7xAAABBElEQVR4XmMMcI/6z/biDcMvCREGBgYGRhABBf+jJimB+cvy7sHVMIbpu/0vMTYGq1l38QqYPv7vO4OgmBiDxpvPYH6Qvg6Y7jl7loHlJdM/hvdP38Mlbp67w3Cc8TvD+1evGLT/CzKoG6nA5UGAqT2vgnH/m6cMr16+BUuAFFgycYIxsmKQmpdM/xjBblx1s4aBP+8Nw9wX9/6D+Eos7GDT7v35CaZLjI0ZH5QzM4SptyA8eWz+HobPK9b8F5QWhPsF5HaQrbwRIYxWiS5gzfBQsTd0+d9taAr2g3J+Olj87sSZ/0HOKj1/muHg+T3IIcjAAApeUIiBbIIBEBskBpKDiQEAeKVwlTS2oUoAAAAASUVORK5CYII=", "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAwAAAAICAYAAADN5B7xAAAAxklEQVR4XmNkQALZwYUg3v9az2hGEKN5+9L/DAwMjFPX9sNVsSBriJGW/v/qw0eG2iW9IIUMPnIqDGIC/P+nMjCADQABFA0s958ySDEwMAi/fAeWlOL9wsDw/guymQxMyDxZ/2jGh2/fMpgIioMxiA0SQ1aDwgGB7ODC/7zXroHZn7W0GH69fcE4+8ByuB4MDS/mnGF4vBHsWbDpEikmKE5C8QMInDy08b+YojSYDdWIYiiGhl1fvzC8yLwCViTRowC2CRkAAIyIPlF2eMiKAAAAAElFTkSuQmCC"], ["data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAwAAAALCAYAAABLcGxfAAABWklEQVR4Xl1RPUsDQRCdTcCv5BL8uIiSE66RcIoICinEC2qphUXAdBY2xs5Ca2vt7fMPAsbSQsHCIghRgwSiYCTiRU5JckYxYeUN3qG+Znfmzcx7syuS6WVZKT4TEItHRWY/y3cX67urdJ9/lYj1mX7yWaUmDShh0oxhur14lJncnlc8OTHFxSgMjvjJKjZImEsJiUAdDVGtWqfmUwekkG+CnFbb45zGFzmVD/JtbC8waetl8s/V6LPtoFkGtB62gRy490aLUpvzQiAZT8zKQS3EZHdhjMkfJU/54fKFrm8KwucuC5XOucr+QUIJcG1qusrDuWHRnJYRQ+GpmB4Y6vrzUpHxIEUMhS1yw+FBjpcKJ222AMBin9LLNoH88R2f3PAfsXiU1lImWwB+q3LD1s6KwJNhYSjVqnUuRg57wSoRcc6bAuDXrVJTnJ2ccoxfJiJp62VxlL7i3DeGTptIO54ngAAAAABJRU5ErkJggg==", "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAwAAAALCAYAAABLcGxfAAAA5klEQVR4XmNgQAIFdbkM4bmecJHwXM//IDFkwILMef7+zv+3b98zRFRaM755+Jfhz5+fYDEGBgZGmDoUDSAgIs/MIMFq9F9ChYHhxe9zDBKs2ig2MCHzAhyzwSY9enITjEHA3MAdbjoIoGjQtlJl+P2BnYGR/Q/Dpx+fGEDOAokhAxQNIMDCws7w8eM3uJqrx27j1/D761+4Aj4OPhTFYAPRRdjEvzLwf+ACC7MKfMXQgOEkiMKfDLKi2mD/4PVDWlgsw6+X3Az+ppXgkAH5pbExE8MWFLB83RaGSy9uMljYmYFpdAAAmgdLzPte92wAAAAASUVORK5CYII="], ["data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAwAAAAKCAYAAACALL/6AAABM0lEQVR4Xk2QMUjDQBiF3x3GQamKQmnERCx2cRAkIqWC4CCItJvugp0cuzooiGvHgpu7zlKnTooZunZRWkjAqIOgooOpnLyf9vBBcn/e/91/L6fae9s4jucMAPiIVeP+hqVVuVhlLX0AShP2EWM184IInjkNli3MYYTZI8Na8+2mCSpTKWppC7/T8ya6O8PJVgXJd9/QY48MpRv1BbWOLzt1462Dw1rPvH7+mLHnnvXJkFV0ysWqxNpNHwW4xbisw0H8Dp012SCR2p2+ymZGLfhfhBPHlR/2S0fQ7sQ+gqURwyg7+VlhB4CIHk/2ERuyOmwW5AYm8wW8dx8EOvCU3UyPvaEkUgQP190n8a6cRQSXTcWHNcUeI8stMRfzreSyqDubnC4XMThJ0WOs83BGJR8X+AMuo3G6DED50wAAAABJRU5ErkJggg==", "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAwAAAAKCAYAAACALL/6AAAAyUlEQVR4XmNgQAJv+u4z9KalwkVA7KenXJGVMDAh87qXTfzPceXqf4b7UxlA+O39f/8nZWn/R1aDokHM6CuDixATQ2/7BZCi//HsN8FiODXEa1QxgiQ5rlxlOBjbA1YHE4MBFBtEArcx7Hn3Dy4JYoPEcNrwZr0XXO7KP0mGp9yaDAyK2bg1gEzTYXoOVgCi3b/vYyg3KSBsA0ixhIA0WGHetKu4NaxcEw12CkwxiI0OwKGCDHrTUkFxwfjolxlDaVQ+g0iRIoo8AP/BSN9uBfsMAAAAAElFTkSuQmCC"], ["data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAwAAAAKCAYAAACALL/6AAABL0lEQVR4XmOMy078/+nYKQZ+eUmGk9duM9649ZABGTRfPsxwp7bx/8eHzxn4rMwYGAMMtf+///ebQZCJleGRjCSDgIEx477mTrCeIiVJhgPa2v/lnjxnUPr4juEevxBEA0gSpPuJkBjMcMZnK1cwSIVHgOVAQPbyWQaQLUzGi2Ywgmy48ugx3CV8W7b851JXhSsGgct/GRhAahlh1iK7m/fRIzj3s5wcnK3LzMDI1HfvOYOOnCwjTFSXmYHh5fefYCxvYw1XHNhWz7hwwx4GJqjIf5CpOnKyYK4GNw8Yg5wJEgPJgUIKJAfWwPgU4n6R7TvANCgAQBhkG0wOBsAa/ktDnAQKNlBIPDxylPHU7n1gMRAfFOQqzfVwZ4MBKILiA1z+g2gY0FCTZzDyRRUDAJ3rd7ISOEiDAAAAAElFTkSuQmCC", "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAwAAAAKCAYAAACALL/6AAAA00lEQVR4XmNgQAIzG+vBGAbmF/r9R+aDAAuyhtP7t/3//OY9SBMj24fzDDt2X2PgFXn+n4GBgRGmjglZAwhcNTFnELY1ZfglYPgfxEYHKBpMHb3AJjUsWv5/8v07YLUwMRhAcdK+1UsZeMVFwXI/nr5k4JAWZ9h35iSKJSg2rLxyh+GzrBJYgbGEMJgNEkMGKDYYaigxcDy+x6D99w9YDe/je/j9kBEZyyD38jXDf0V5BmtDSTAbr6dnLF/MwCsiCFeDzMYJ1uzbwpDiYAp2HoiNDgB5MESz3LkvOgAAAABJRU5ErkJggg=="], ["data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAwAAAAJCAYAAAAGuM1UAAABFElEQVR4XmPUvn6GQT0u+T8DAwODxM8vjNMu3QUx4QBZ/uaiuYyMQab6/yV+fmEwZvvDcPYXC8O0S3cZF7U0gjT85z28hvHM86//ldj+Mtz7xcxwnZ2XgQkkI8jwn0FImA+sCWQASDFIfPfzb2DFIDkYAJt2YtWi/yDFMLCVUQDM9P7/Aaz43dtPYNstwuIYwTaAGDBF6ABZ8YaN6xgYQQr8uTwYpFVug225x8rL8P7rd4YX7DwMmj8/w/W/Z2AEBwjYhuAqy/+uklxg6034GBkEuTlBIcZgIskNxiB/WITFgTWDNXQGe4NCAywAotW9Qxmf3lFl3P38G9hJIHBi1SJU14LCu9pS5z+IhgFQgIBCDVkMAP0wdazaaWpjAAAAAElFTkSuQmCC", "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAwAAAAJCAYAAAAGuM1UAAAArElEQVR4XmNgQAY/PzJ0+bn/hwmB2T8/oihhQuZ1hYb9//T8PsPyik6Gc0cmM4DYIDFkNSwo2hkYGHQ4mBiu7J37/+peCPsRmgIUG2S1nBhB8j//MIIxCMDEYABFAwic/fKfgZ0FgkFsdR8uFDsgxkCBvYosg60g53+Y6UqsvxkyT91DUYPhB2nGPwyCPGwM73/+QvceGGBogAFBdjasGjAAKDhBTgOFP4iNDgDWwjrWHt3+HAAAAABJRU5ErkJggg=="], ["data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAwAAAAJCAYAAAAGuM1UAAABJ0lEQVR4XmOcWzmbYc2uh//FRH4x7F6ozvhMIpkBGcS7lzH8/Kz+/+PP+wwXtyoyMnoa1/wHKZCWUWSw1PrHcOjcbUY7I1WG8vYTDPtXKTG0TpAAy4M0gAATyGQQACkGgVdv2EAK/ndWWvzPqrvx39X+H0N1wQuwHD+7IgMTyBlfvj5kOH6NicHM8BXYpgXrD4GxkrwkWOzUeTEGkJpD6xgYGUE6L69qZSjr/P4fZAI7702Gew+fg03k4ZYHG/D0yX2GrnJOxqy6GwxMIAnHsHtwf7JyqMPZIMUwAFJz+MZiiIbOSguwOMitML/AQH40xP0wNWAnRVjNBYUC2Emw4Nt56AXcmU/fHWC4foON8Q3DXESIg/wR7172X4QBEQ8gNijYQQbCAADBF3vUR301HAAAAABJRU5ErkJggg==", "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAwAAAAJCAYAAAAGuM1UAAAAyklEQVR4XmNgQALvLgox1ITv/g8TArH7riKrYGBgQebWVHf9Z2B4yKDMMBUs/PrVPQaGJpABrowwdSgahLjlGTR0nzD8/cry/wXjKwZRUQuQOrhiEGBCtkGozpXxxmUZBpBiGCiqCkdxE4pukFN0nN79//nlB1gROw8Hw88vPxh3nGqFa0KxobGFCy4BUizxX4wBWTGGk7x8ixmkuSQZ5LnlwIqRnQYDKDbUVHcxPP32nEFUTImBmZsZNTxxAVC414TvBvsHFC/oAACwhTwKjcW/gAAAAABJRU5ErkJggg=="], ["data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAwAAAAKCAYAAACALL/6AAABXElEQVR4XmNkYGBgSEuK+g+i/9/9yTj74FoQEw4WL+hnOHzoNFje1s6UkQWkuFJRE6xg86+b/z9fPMlYPHEig6GYOAOPhhzD+z1n/1eqQ+TbD53+zwI2+eILsIC7iDBD8cSJYNN4NOQYQSYX84jC5Rn4GBiYevPzGdtfQzSAAMjk/3d/Mhyaf+Q/iA0DIDU6v5gYmZYsX8Fgl2jD8FuEhYFNWoTB6cM/uCIQGyQGkqtyMWC4wvaPgRHqabDLQETFJ0GGLRwfwZp8fvAzdPC9B7NhAcKYlgRRDLIeZnrvr9cg6xnceYTBNhyR5QGFFFgTyA9gN3twCzGwvvnDsE+ACewPVhlRMBsUIDaPv4Bt6ZtUBnHS/ebm/7+evgFrYNSXYBDxcwOLL1m+4r/7nV9w/7XtucDIBJLY8fUd4ykLBYadKmwMirW1jLz65gwgzMDAwAjyw84vb8GGgCIVANGgkDhw0NBPAAAAAElFTkSuQmCC", "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAwAAAAKCAYAAACALL/6AAAAu0lEQVR4XmNgQAISwsIMG2oq/sOEQGyQGDJgQuY8nLwMrLhS3w2MBYRF4WIwgKIBBJRe/WX4a8X/H4SFrr9AMR0EUDT8UBdmxFDBwIAixoLipJkrGe6JMTPYPGAHC78zlmCQz43C7Qe9Wd0Mx97ehSvYdusEw4u3b3FrAHnUSlgZrgDExhtKFfPawJ6GARD75q6duG1Qd3MHS7p7xTLyGRuCPbt//Ros4YAEDvT3/gc5DeSUssxQeCTCAAASgTt8r94GCgAAAABJRU5ErkJggg=="], ["data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAwAAAAKCAYAAACALL/6AAABWklEQVR4Xm1RTShEYRQ99834eU1jgRjmz0yJnpWUhMZSNDYiSXay8JdkZ6fsJCsri9lIk5rVYKXQmK3NNKmp+dMwhGLiIePpXr2ycOrV+94595zz3YelDje6tTaDH/yD6MYcxro04ePpNIhfPKoFAw4Fl0YDRvvaqXZyFU/7m1jfO4FHtRjMpbLPuKm2Q6nDF171D/G+zeYQipxK0kPuWsQmx2KGtanFK0LG/NQgMvFzLAeHZGjaVwG7U0OpkBHTiX4NSiJbIB4yYXf6wKkm6r1u+TbsU3mQiInQ7AjCsaTRSp+iSxmVeIQVPfQmZ66zchClXr8fxFvg3mYkxx9ldBGyK7uHY0nY1Crk9TIpvJG8XpZ+Jv5WZDDHmu3oMYh3uzUelASuxPE1jQ7qpHucFb+N5veSVGSTgMv2ewce2l2YMV7uivw/aPEwIc5cN3JxZQRcNr48Bdd28AMB8JImLePImwAAAABJRU5ErkJggg==", "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAwAAAAKCAYAAACALL/6AAAA3ElEQVR4XmNgQAI2wt4MmWEB/2FCIHaUiQqyEgYmZJ6W3uv/LG8fMJw7vJ0hzdGMAcTWV5GBGwACLMga2Jl+Mbz9+IVh9uSZcEUCXIK4bfgjrAAykeHv62dgzTKiAiDFjMg6UJyUmpvOCDJR5u97BtHfX8GmmyamodiAohsE0hzN/n/5/A7MFubnYZi89wJuG2AhosHFCMYg/4ACAKeTSvonMyiLczGwS0mD1YD8gw5Q/HB6/iyGi3eegN0urqIDZs+ePBO/H0CRZcDDyHjw0mUGez3d/+nz1qP4AQC3CkQ4LEks5gAAAABJRU5ErkJggg=="], ["data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAwAAAAKCAYAAACALL/6AAABU0lEQVR4XmNMCUtnOPj50X8GBgaGDWtWMGpz84OYcHD160eG5IwcsLyjtxkjo6qn539hERGGD2q6DOL/fzE8O36UsayhFKzhyp5jDBf+Mvx/ycgG5gvcuszABGKAFAeqcoIFhUVEwKbdu3+V4eSNm2DFMLm3b94wMIIkLWJj/zt6m4E1rL/9neHvsf1gtpSlNYOVGsSJ+7eeYpg7Ywoj2AZ2VXWwQhAAOQsdgORAakCABUTEuFsxzp0y///+W6hKf96+ybD/NgODAAMDg4GGOjhAwBpAipH9sWbhNrBOcw11Bi5lfrANJ29c/j/75D6Ik0CegTkFJAlyOwjv/AcJHZCnQWqsdIwhNtjzyjFcuX2T4RiDOkOgGj+DkqIJI0hy1oTJ/4/d+sUACimQGrgfuPVlGXUuPv7PzczAEOMbB488i9hYRnMN9f9fL95lKJzfBRYHAAeGfvv4E6I6AAAAAElFTkSuQmCC", "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAwAAAAKCAYAAACALL/6AAAA2ElEQVR4XmNgQALienoMEVWVcJG03pkMeatnIithYELmOfp4/7/LL/y/1aWI4eyNhwzn/3z+/+MRw39kNSzIHD5hBQZLOQaGy2bs/y8vmsFgaaiAYjoIoNig5WbFCBK8/PUHGINAvK4HWAwGUDRc23WM4fi9z3BJZDZWDbOK0xm+PXsKl1T++JbBWEMet6dBocQlJQ1WoMvNwXCXXxgshtNJlUuXMhiy8II1gRSD2NtWbcat4d6NYwxHH91giPZyZwRhEBsdoHh6Umg62Cnt0dHgAACx0f0AANkgRNy+fLkHAAAAAElFTkSuQmCC"], ["data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAwAAAAKCAYAAACALL/6AAABWUlEQVR4XlWQP0tCYRTGn/d2B036Y0EaGSlEUYiQIiJuQqOLCNUg4eYUBSb0AaKhPoDQ4FhD2dCW4OogEkQURmAQgQ4h5uCNjDeeEwkdOJfDOc/5Pe89KhHZAQDNTya1qpL7WZbDiC0kEHWv6AYsLMOmDIo/ey1Mdrq4Oq3q0nFhKD7YvBax9fEu8wYszQW4Bna4nC4RFi8exI3k+2ZZtztt2ManMTFiytzw+9bRNvvggEsk5SJ5TTKd2aPDk+qBWjMcelNfTa+QmCRVW49CWxudEXH3e4CA04vkybMyCsUKNi5nlbiYfSH9BWsm+w1Y6vXMDvPwJordWEWTxreSeIu+7CzpMekx7noven7LpwxuTbl9Qyrtuexw2P+5MUq5RRi8O+8v1p02PMEUtst+FQqkVTYTlx4zm4mro/ME5Fa1+hxCgbRQ+GNhz57UuWZeeYIpOXOt/vuIH+gZlZBDNUvgAAAAAElFTkSuQmCC", "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAwAAAAKCAYAAACALL/6AAAA2klEQVR4XmNgQALBsgkM3ZEb4SKLa+4xKO9bgqyEgQmZZ2ET+P/EkfX/NQTCGT6cMmA4saX3f8Zs3v/IaliQObceHGKQEOYGaWSY3c/A8IvzEIrpIIBig5qCHSNI8MH1Xf9PX1r3n+37DxAXLAYDKBpmpH5meP37Cxj//cQIplML63H7AQYuPf3BcPXzdzB386Z1uDWc5elhEGXlYdCT5gBjfj4RBl+/INwakoMNUCRBfjD+UoLhcRQQLJvwHxT+IBymHY8SpBihBAIB8XWMrVMqwWxTPVTngAAAsZJKRRuFId0AAAAASUVORK5CYII="]];
+const BORB = [];
+function carregarV14() {
+  const t = [];
+  BORBOLETAS_PNG.forEach((par, i) => { BORB[i] = []; par.forEach((u, j) => t.push(new Promise(ok => { const im = new Image(); im.onload = () => { const [c, x] = makeCanvas(im.width, im.height); x.drawImage(im, 0, 0); BORB[i][j] = c; ok(); }; im.onerror = () => ok(); im.src = u; }))); });
+  return Promise.all(t);
+}
+
+function aplicarV14() {
+  // semente enterrada: montinho de terra (o coco aparece um pouquinho)
+  for (const kind in SPR.treeYoung) {
+    if (!SPR.treeYoung[kind]) continue;
+    SPR.treeYoung[kind][0] = sprite(16, 32, c => {
+      E(c, 8, 28.5, 5.5, 2, RP.dirt.dd); R(c, 3, 27, 10, 2, RP.dirt.d); R(c, 4, 26, 8, 1, RP.dirt.base); R(c, 5, 25, 6, 1, RP.dirt.l);
+      P(c, 6, 26, RP.dirt.dd); P(c, 9, 27, RP.dirt.dd); P(c, 7, 25, RP.dirt.ll);
+      if (kind === 'palmeira') { R(c, 7, 23, 3, 2, '#5f6024'); P(c, 7, 23, '#a4a84e'); }
+    }, null);
+  }
+  // cogumelos: cacho de champignon branco e cacho marrom (desenho original, pixel por pixel)
+  const MAPA = [
+    '...oooo.....',
+    '..owwhwo....',
+    '.owhwwwwo...',
+    '.owwwwwwo...',
+    '.oggggggo...',
+    '..oosdoo.oo.',
+    '...osdo.owho',
+    '...osdo.owwo',
+    '...osdo.oggo',
+    '..ossddo.sdo',
+    '..oooooo.ooo'];
+  const cog = cores => sprite(12, 11, c => { MAPA.forEach((lin, y) => [...lin].forEach((ch, x) => { if (cores[ch]) P(c, x, y, cores[ch]); })); }, null);
+  SPR.cogumelo = [
+    cog({ o: '#3a2a20', w: '#efe8dc', h: '#ffffff', g: '#b8ab98', s: '#ece4d4', d: '#b4a68e' }),
+    cog({ o: '#2e1a10', w: '#9a5e34', h: '#d09060', g: '#5e3418', s: '#e6d6bc', d: '#a8967a' })
+  ];
+  SPR.icon.cogumelo = sprite(16, 16, c => c.drawImage(SPR.cogumelo[0], 1, 2));
+  SPR.icon.cogumelo_marrom = sprite(16, 16, c => c.drawImage(SPR.cogumelo[1], 1, 2));
+}
+
+// ---------- cogumelos ----------
+function colherCogumelo(o, tx, ty) {
+  const id = o.c ? 'cogumelo_marrom' : 'cogumelo';
+  if (!canAdd(id, 1)) { UI.toast('A mochila está cheia!'); return; }
+  S.objs.delete(key(tx, ty)); burst(tx * 16 + 8, ty * 16 + 10, o.c ? '#9a5e34' : '#efe8dc', 5); SFX.harvest(); gain(id, 1, tx, ty);
+}
+// nascem na sombra, perto das árvores; depois da chuva nascem mais
+function nascerCogumelos(n) {
+  const arv = [];
+  for (const [k, o] of S.objs) if (o.t === 'tree' && o.stage >= 4) arv.push(unkey(k));
+  for (const d of W.decor) if (!d.bush) arv.push([d.x, d.y]);
+  if (!arv.length) return;
+  let total = 0; for (const o of S.objs.values()) if (o.t === 'cogumelo') total++;
+  for (let t = 0; t < n * 8 && n > 0 && total < 70; t++) {
+    const [ax, ay] = arv[(Math.random() * arv.length) | 0];
+    const x = ax + ((Math.random() * 5) | 0) - 2, y = ay + ((Math.random() * 3) | 0);
+    const k = key(x, y), g = W.get(x, y);
+    if ((g !== G.GRASS && g !== G.DIRT) || S.objs.has(k) || S.soil.has(k) || inHouse(x, y)) continue;
+    S.objs.set(k, { t: 'cogumelo', c: Math.random() < 0.4 ? 1 : 0 }); n--; total++;
+  }
+}
+
+// ---------- borboletas ----------
+function atualizarBorboletas(dt) {
+  if (!BORB.length || !W) return;
+  W.borb = W.borb || [];
+  const dia = S.time >= 7 * 60 && S.time < 18 * 60 && chuvaForca() === 0;
+  if (!dia) { W.borb = W.borb.filter(b => (b.y -= 30 * dt, b.x += 10 * dt, (b.fora = (b.fora || 0) + dt) < 3)); return; }
+  while (W.borb.length < 7) {
+    const a = Math.random() * Math.PI * 2, r = 90 + Math.random() * 120;
+    W.borb.push({ x: P1.x + Math.cos(a) * r, y: P1.y + Math.sin(a) * r, vx: 0, vy: 0, i: (Math.random() * BORB.length) | 0, f: Math.random() * 6, pouso: 0, alvo: null, ang: Math.random() * 6 });
+  }
+  for (const b of W.borb) {
+    b.f += dt * (b.pouso > 0 ? 2.5 : 11);
+    if (b.pouso > 0) { b.pouso -= dt; if (Math.hypot(P1.x - b.x, P1.y - b.y) < 22) b.pouso = 0; continue; }
+    // às vezes procura uma flor para pousar
+    if (!b.alvo && Math.random() < dt * 0.15) {
+      const tx = Math.floor(b.x / 16), ty = Math.floor(b.y / 16);
+      for (let t = 0; t < 12; t++) { const x = tx + ((Math.random() * 9) | 0) - 4, y = ty + ((Math.random() * 9) | 0) - 4, o = S.objs.get(key(x, y)); if (o && o.t === 'flor') { b.alvo = [x * 16 + 8, y * 16 + 4]; break; } }
+    }
+    b.ang += (Math.random() - 0.5) * dt * 6;
+    let ax = Math.cos(b.ang) * 26, ay = Math.sin(b.ang) * 18;
+    if (b.alvo) { const dx = b.alvo[0] - b.x, dy = b.alvo[1] - b.y, d = Math.hypot(dx, dy); if (d < 3) { b.pouso = 2 + Math.random() * 4; b.alvo = null; continue; } ax = dx / d * 30; ay = dy / d * 30; }
+    const dp = Math.hypot(P1.x - b.x, P1.y - b.y);
+    if (dp < 26) { ax += (b.x - P1.x) / dp * 60; ay += (b.y - P1.y) / dp * 60; b.alvo = null; }  // foge do jogador
+    if (dp > 260) { ax += (P1.x - b.x) / dp * 30; ay += (P1.y - b.y) / dp * 30; }        // não se afasta demais
+    b.vx += (ax - b.vx) * dt * 2; b.vy += (ay - b.vy) * dt * 2;
+    b.x += b.vx * dt; b.y += (b.vy + Math.sin(b.f * 0.9) * 12) * dt;
+  }
+  W.borb = W.borb.filter(b => Math.hypot(P1.x - b.x, P1.y - b.y) < 420);
+}
+function desenharBorboletas(ctx) {
+  for (const b of W.borb || []) {
+    const par = BORB[b.i]; if (!par || !par[0]) continue;
+    const im = Math.sin(b.f) > 0 ? par[0] : par[1] || par[0];
+    const alt = b.pouso > 0 ? 0 : 10 + Math.sin(b.f * 0.4) * 2;
+    ctx.fillStyle = 'rgba(0,0,0,0.15)'; ctx.fillRect(Math.round(b.x - 2), Math.round(b.y + alt * 0.2), 4, 1);
+    ctx.drawImage(im, Math.round(b.x - im.width / 2), Math.round(b.y - alt - im.height / 2));
+  }
+}
+
 // ---- 04_data.js ----
 // ===== Fazenda Br — dados do jogo =====
 // Valores próprios da Fazenda Br (inspirados no ritmo de jogos de fazenda)
@@ -2583,6 +2690,7 @@ function startWorld(state) {
   W = { ground: m.ground, get: m.get, decor: m.decor, decorSet: new Set(m.decor.map(d => d.x + ',' + d.y)), decorArv: new Set(m.decor.filter(d => !d.bush).map(d => d.x + ',' + d.y)), beira: m.beira || [], effects: [], texts: [], falling: [], shakes: new Map(), vehicles: [] };
   S = state;
   P1.x = S.px; P1.y = S.py; P1.dir = S.dir || 'down'; P1.anim = null;
+  for (const [k, o] of [...S.objs]) if (o.t === 'cogumelo') S.objs.delete(k); // v14.1: cogumelos saíram do jogo
 }
 
 // ---------- inventário ----------
@@ -2623,7 +2731,7 @@ function objBlocks(o) {
   if (!o) return false;
   if (o.t === 'portao') return false; // portão abre sozinho quando o jogador chega perto
   if (o.t === 'parte') { const a = S.objs.get(key(o.ax, o.ay)); if (a && a.t === 'portao') return false; }
-  if (o.t === 'tuft' || o.t === 'flor' || o.t === 'weed') return false; // grama alta, flores e a fibra pequena: o jogador passa por cima
+  if (o.t === 'tuft' || o.t === 'flor' || o.t === 'weed' || o.t === 'cogumelo') return false; // grama alta, flores e a fibra pequena: o jogador passa por cima
   if (o.t === 'tree') return o.stage >= 2;
   if (o.t === 'arbusto') return o.stage >= 3;
   if (o.t === 'ftree') return o.age >= 7;
@@ -2690,7 +2798,9 @@ function faceToward(tx, ty) {
 function toolUseful(tool, tx, ty) {
   [tx, ty] = anchorOf(tx, ty);
   const k = key(tx, ty), o = S.objs.get(k), s = S.soil.get(k);
-  if (o && o.t === 'tree' && o.stage <= 1) return true;
+  if (o && o.t === 'tree' && o.stage === 0) return tool === 'hoe'; // semente enterrada: só a enxada tira
+  if (o && o.t === 'tree' && o.stage === 1) return true;
+  if (o && o.t === 'cogumelo') return tool === 'hoe';
   switch (tool) {
     case 'hoe': return !s && tillable(tx, ty) && !inHouse(tx, ty) && (!o || o.t === 'tuft' || o.t === 'flor');
     case 'can': return W.get(tx, ty) === G.WATER || (o && o.t === 'poco') || (s && !s.wet && S.water > 0);
@@ -2724,10 +2834,20 @@ function applyTool(tool, tx, ty) {
   const o = S.objs.get(k);
   const soil = S.soil.get(k);
   const cx = tx * 16 + 8, cy = ty * 16 + 10;
-  // mudinhas de árvore quebram com qualquer ferramenta
-  if (o && o.t === 'tree' && o.stage <= 1 && tool !== 'can') {
+  // v14: a semente cai enterrada; só a enxada desenterra (e ela vai para a mochila)
+  if (o && o.t === 'tree' && o.stage === 0) {
+    if (tool !== 'hoe') { SFX.thud(); return; }
+    S.objs.delete(k); burst(cx, cy, COL.tilledL, 7); SFX.dig(); gain(WILD_TREES[o.kind].seed, 1, tx, ty);
+    return;
+  }
+  // cogumelo: a enxada colhe
+  if (o && o.t === 'cogumelo') {
+    if (tool !== 'hoe') { SFX.thud(); return; }
+    colherCogumelo(o, tx, ty); return;
+  }
+  // brotinho de árvore quebra com qualquer ferramenta
+  if (o && o.t === 'tree' && o.stage === 1 && tool !== 'can') {
     S.objs.delete(k); burst(cx, cy, '#6cbf4a', 6); SFX.cut();
-    if (o.stage === 0) gain(WILD_TREES[o.kind].seed, 1, tx, ty);
     return;
   }
   switch (tool) {
@@ -2811,8 +2931,11 @@ function applyTool(tool, tx, ty) {
       SFX.thud(); return;
     }
     case 'scythe': {
-      const [dx, dy] = DIRS[P1.dir];
-      const tiles = [[tx, ty], [tx + dy, ty + dx], [tx - dy, ty - dx]];
+      // v14: a foice corta um quadrado de 3x3 na frente do jogador (mais a fileira do lado dele)
+      const [px, py] = playerTile();
+      const tiles = [];
+      for (let oy = -1; oy <= 1; oy++) for (let ox = -1; ox <= 1; ox++) tiles.push([tx + ox, ty + oy]);
+      for (const [ax, ay] of [[px - 1, py], [px + 1, py], [px, py - 1], [px, py + 1]]) if (!tiles.some(t => t[0] === ax && t[1] === ay)) tiles.push([ax, ay]);
       let any = false;
       for (const [x, y] of tiles) {
         const kk = key(x, y), oo = S.objs.get(kk);
@@ -2852,6 +2975,7 @@ function interact(fromUse = false) {
   if (tx === HOUSE.doorX && ty === HOUSE.doorY) { UI.askSleep(); return; }
   if (o && o.t === 'sign') { UI.message(SIGNS[o.text]); return; }
   if (o && o.t === 'arbusto' && o.stage >= 4 && o.esp && o.esp !== 'verde') { colherAmoras(o, tx, ty); return; }
+  if (o && o.t === 'cogumelo') { colherCogumelo(o, tx, ty); return; }
   if (o && o.t === 'quebrada') { UI.message('Camionete velha, quebrada.\nAinda não liga… um dia ela volta a funcionar.'); return; }
   if (o && o.t === 'poco') {
     const it = selItem();
@@ -3069,6 +3193,7 @@ function atualizarVeiculos(dt) {
 function update(dt) {
   if (W && W.vehicles) atualizarVeiculos(dt);
   if (W && typeof atualizarCaindo === 'function') atualizarCaindo(dt);
+  if (W && typeof atualizarBorboletas === 'function') atualizarBorboletas(dt);
   if (exitMsgT > 0) exitMsgT -= dt;
   // animação de ferramenta
   if (P1.anim) {
@@ -3191,6 +3316,7 @@ function autoTool(tx, ty) {
   if (o) {
     if (o.t === 'weed' || o.t === 'tuft' || o.t === 'flor') want = 'scythe';
     else if (o.t === 'stone' || o.t === 'boulder' || o.t === 'pedrao') want = 'pick';
+    else if ((o.t === 'tree' && o.stage === 0) || o.t === 'cogumelo') want = 'hoe';
     else if (o.t === 'tocao' || o.t === 'tora') want = 'axe';
     else if (o.t === 'twig' || o.t === 'stump' || o.t === 'treestump' || o.t === 'tree' || o.t === 'arbusto') want = 'axe';
     else if (o.t === 'poco') want = 'can';
@@ -3207,7 +3333,7 @@ function smartAct(tx, ty, repeat = false) {
   const k = key(tx, ty), s = S.soil.get(k), o = S.objs.get(k);
   let it = selItem();
   const ready = s && s.crop && s.crop.days >= CROPS[s.crop.id].total;
-  const special = (tx === HOUSE.doorX && ty === HOUSE.doorY) || (o && (o.t === 'sign' || (o.t === 'ftree' && o.fruit > 0) || (o.t === 'tree' && o.stage === 4 && o.kind === 'palmeira' && o.cocos > 0) || o.t === 'quebrada' || (o.t === 'arbusto' && o.stage >= 4 && o.frutos > 0) || (o.t === 'parte' && S.objs.get(key(o.ax, o.ay)) && S.objs.get(key(o.ax, o.ay)).t === 'quebrada')));
+  const special = (tx === HOUSE.doorX && ty === HOUSE.doorY) || (o && (o.t === 'sign' || (o.t === 'ftree' && o.fruit > 0) || (o.t === 'tree' && o.stage === 4 && o.kind === 'palmeira' && o.cocos > 0) || o.t === 'quebrada' || o.t === 'cogumelo' || (o.t === 'arbusto' && o.stage >= 4 && o.frutos > 0) || (o.t === 'parte' && S.objs.get(key(o.ax, o.ay)) && S.objs.get(key(o.ax, o.ay)).t === 'quebrada')));
   if (!repeat && (ready || special)) { interact(); HOLD.on = false; return; }
   // árvore adulta: com ferramenta na mão, troca para o machado e corta; sem ferramenta, sacode
   if (!repeat && o && o.t === 'tree' && o.stage === 4 && !(it && it.cat === 'ferramenta' && S.autoTool) && !(it && it.tool === 'axe')) { interact(); return; }
@@ -3321,6 +3447,7 @@ function objSprite(o, tx, ty) {
     case 'boulder': return [SPR.boulder, X, Y];
     case 'tuft': { const im = SPR.tuftN[Math.min(4, o.n || 4)][o.v || 0]; return [im, X + 8 - (im.width >> 1), Y + 16 - im.height]; }
     case 'arbusto': { const im = o.stage >= 4 ? bushImg(0, 0, o.v) : SPR.bushStage ? SPR.bushStage[o.stage - 1] : SPR.bush; return [im, X + 8 - (im.width >> 1), Y + 16 - im.height]; }
+    case 'cogumelo': { const im = SPR.cogumelo ? SPR.cogumelo[o.c ? 1 : 0] : SPR.stump; return [im, X + 8 - (im.width >> 1), Y + 15 - im.height]; }
     case 'quebrada': { const im = SPR.quebrada || SPR.stump; return [im, X + 16 - (im.width >> 1), Y + 48 - im.height]; }
     case 'pot': return null;
     case 'poco': return [SPR.poco, X + 16 - (SPR.poco.width >> 1), Y + 33 - SPR.poco.height];
@@ -3457,6 +3584,8 @@ function render(dt) {
     ctx.translate(f.x * 16 + 8, f.y * 16 + 14); ctx.rotate(f.dir * p * p * 1.5);
     { const im = f.ftree ? SPR.tree[f.kind] : treeImg(f.kind, f.x, f.y); ctx.drawImage(im, -im.width / 2, -im.height + 4); } ctx.restore();
   }
+  // borboletas
+  if (typeof desenharBorboletas === 'function') desenharBorboletas(ctx);
   // sementes e cocos caindo
   if (typeof desenharCaindo === 'function') desenharCaindo(ctx);
   // poeira levantada pelos pneus
@@ -3623,7 +3752,8 @@ const UI = {
     });
     const hb = $('hotbar');
     for (let i = 0; i < HOTBAR; i++) hb.appendChild(makeSlot(i, i => { S.sel = i; SFX.ui(); buzz(8); UI.refreshHotbar(); }));
-    for (let i = 0; i < INV_SIZE; i++) (i < HOTBAR ? $('gridHot') : $('gridRest')).appendChild(makeSlot(i, i => UI.invClick(i)));
+    // v14: um espaço extra na barra mostra o item escolhido na mochila quando ele não está entre os 12 primeiros
+    { const ex = makeSlot(-1, () => {}); ex.id = 'hot-extra'; ex.style.display = 'none'; hb.appendChild(ex); }
     $('btn-menu').addEventListener('click', () => UI.openMenu());
     $('btn-bag').addEventListener('click', () => UI.openInv());
     $('inv-close').addEventListener('click', () => UI.closeInv());
@@ -3651,6 +3781,7 @@ const UI = {
   refreshHotbar() {
     const slots = $('hotbar').children;
     for (let i = 0; i < HOTBAR; i++) { paintSlot(slots[i], S.inv[i]); slots[i].classList.toggle('sel', i === S.sel); }
+    { const ex = $('hot-extra'); if (ex) { const fora = S.sel >= HOTBAR && S.inv[S.sel]; ex.style.display = fora ? '' : 'none'; if (fora) { paintSlot(ex, S.inv[S.sel]); ex.classList.add('sel'); } } }
     const it = selItem();
     $('selname').textContent = it ? it.name : '';
     const sel = slots[S.sel]; if (sel && sel.scrollIntoView) sel.scrollIntoView({ block: 'nearest', inline: 'nearest' });
@@ -3748,34 +3879,31 @@ const UI = {
     $('inv').classList.add('show'); this.drawInv(); this.invInfo(S.sel);
   },
   closeInv() { $('inv').classList.remove('show'); this.modal = null; this.invPick = -1; this.refreshHotbar(); },
-  cells() { return [...$('gridHot').children, ...$('gridRest').children]; },
+  // v14: mochila em duas partes (ferramentas e outros itens); tocar escolhe o item e mostra o que é, sem mudar a ordem
   drawInv() {
-    this.cells().forEach((el, i) => { paintSlot(el, S.inv[i]); el.classList.toggle('pick', i === this.invPick); el.classList.toggle('sel', i === S.sel && this.invPick < 0); });
+    const fer = $('gridFer'), its = $('gridItens'); fer.innerHTML = ''; its.innerHTML = '';
+    const ehFer = s => s && ITEMS[s.id] && ITEMS[s.id].cat === 'ferramenta';
+    const cel = i => { const el = makeSlot(i, j => UI.invClick(j)); paintSlot(el, S.inv[i]); el.classList.toggle('sel', i === S.sel); return el; };
+    S.inv.forEach((s, i) => { if (ehFer(s)) fer.appendChild(cel(i)); });
+    S.inv.forEach((s, i) => { if (s && !ehFer(s)) its.appendChild(cel(i)); });
+    S.inv.forEach((s, i) => { if (!s) its.appendChild(cel(i)); });
   },
   invClick(i) {
     SFX.ui(); buzz(8);
-    if (this.invPick < 0) { if (S.inv[i]) this.invPick = i; }
-    else {
-      if (i !== this.invPick) {
-        const a = S.inv[this.invPick], b = S.inv[i];
-        if (a && b && a.id === b.id) { const mv = Math.min(a.n, 999 - b.n); b.n += mv; a.n -= mv; if (!a.n) S.inv[this.invPick] = null; }
-        else { S.inv[this.invPick] = b; S.inv[i] = a; }
-      }
-      this.invPick = -1;
-    }
-    this.drawInv(); this.invInfo(this.invPick >= 0 ? this.invPick : i);
+    if (S.inv[i]) { S.sel = i; this.refreshHotbar(); }
+    this.drawInv(); this.invInfo(i);
   },
   invInfo(i) {
     const s = S.inv[i], box = $('inv-info');
-    if (!s) { box.innerHTML = '<span class="muted">Toque num item para ver o que é. Depois toque em outro espaço para trocar de lugar: os 12 de cima aparecem na barra.</span>'; return; }
+    if (!s) { box.innerHTML = '<span class="muted">Toque num item para escolher e ver o que é. O item escolhido fica na sua mão.</span>'; return; }
     const it = ITEMS[s.id];
-    const cat = { ferramenta: 'Ferramenta', semente: 'Semente', cultivo: 'Colheita', flor: 'Flor', fruta: 'Fruta', muda: 'Muda de árvore', semente_arvore: 'Semente de árvore', material: 'Material' }[it.cat];
-    box.innerHTML = `<img src="${iconURL(s.id)}"><div><b>${it.name}</b> <span class="muted">· ${cat}${s.n > 1 ? ' · ' + s.n : ''}</span><br>${it.desc}${it.price ? `<br><span class="muted">Vale ${it.price} g cada</span>` : ''}${it.energy ? `<span class="muted"> · +${it.energy} energia</span>` : ''}${this.invPick >= 0 ? '<br><span class="muted">Agora toque onde quer colocar.</span>' : ''}${it.energy && this.invPick < 0 ? '<br><button id="inv-eat">Comer</button>' : ''}</div>`;
+    const cat = { ferramenta: 'Ferramenta', semente: 'Semente', cultivo: 'Colheita', flor: 'Flor', fruta: 'Fruta', muda: 'Muda de árvore', semente_arvore: 'Semente de árvore', material: 'Material', cogumelo: 'Cogumelo' }[it.cat];
+    box.innerHTML = `<img src="${iconURL(s.id)}"><div><b>${it.name}</b> <span class="muted">· ${cat || ''}${s.n > 1 ? ' · ' + s.n : ''}</span><br>${it.desc}${it.price ? `<br><span class="muted">Vale ${it.price} g cada</span>` : ''}${it.energy ? `<span class="muted"> · +${it.energy} energia</span>` : ''}${it.energy ? '<br><button id="inv-eat">Comer</button>' : ''}</div>`;
     const eb = $('inv-eat');
-    if (eb) eb.addEventListener('click', () => { S.sel = i < HOTBAR ? i : S.sel; const tmp = S.sel; if (i >= HOTBAR) { const t = S.inv[i]; S.inv[i] = S.inv[tmp]; S.inv[tmp] = t; } UI.closeInv(); eat(it); });
+    if (eb) eb.addEventListener('click', () => { S.sel = i; UI.closeInv(); eat(it); });
   },
   sortInv() {
-    const order = ['ferramenta', 'semente', 'muda', 'semente_arvore', 'cultivo', 'fruta', 'flor', 'material'];
+    const order = ['ferramenta', 'semente', 'muda', 'semente_arvore', 'cultivo', 'fruta', 'cogumelo', 'flor', 'material'];
     const tools = S.inv.filter(s => s && ITEMS[s.id].cat === 'ferramenta');
     const rest = S.inv.filter(s => s && ITEMS[s.id].cat !== 'ferramenta').sort((a, b) => order.indexOf(ITEMS[a.id].cat) - order.indexOf(ITEMS[b.id].cat) || ITEMS[a.id].name.localeCompare(ITEMS[b.id].name));
     const all = [...tools, ...rest];
@@ -3935,7 +4063,7 @@ function loop(t) {
 }
 
 window.addEventListener('load', async () => {
-  await Promise.all([carregarArvoresPNG(), carregarExtras(), carregarV9(), carregarV10(), carregarV11(), carregarV13()]);
+  await Promise.all([carregarArvoresPNG(), carregarExtras(), carregarV9(), carregarV10(), carregarV11(), carregarV13(), carregarV14()]);
   buildAllSprites();
   initCanvas();
   UI.init();

@@ -151,6 +151,7 @@ function startWorld(state) {
   W = { ground: m.ground, get: m.get, decor: m.decor, decorSet: new Set(m.decor.map(d => d.x + ',' + d.y)), decorArv: new Set(m.decor.filter(d => !d.bush).map(d => d.x + ',' + d.y)), beira: m.beira || [], effects: [], texts: [], falling: [], shakes: new Map(), vehicles: [] };
   S = state;
   P1.x = S.px; P1.y = S.py; P1.dir = S.dir || 'down'; P1.anim = null;
+  for (const [k, o] of [...S.objs]) if (o.t === 'cogumelo') S.objs.delete(k); // v14.1: cogumelos saíram do jogo
 }
 
 // ---------- inventário ----------
@@ -191,7 +192,7 @@ function objBlocks(o) {
   if (!o) return false;
   if (o.t === 'portao') return false; // portão abre sozinho quando o jogador chega perto
   if (o.t === 'parte') { const a = S.objs.get(key(o.ax, o.ay)); if (a && a.t === 'portao') return false; }
-  if (o.t === 'tuft' || o.t === 'flor' || o.t === 'weed') return false; // grama alta, flores e a fibra pequena: o jogador passa por cima
+  if (o.t === 'tuft' || o.t === 'flor' || o.t === 'weed' || o.t === 'cogumelo') return false; // grama alta, flores e a fibra pequena: o jogador passa por cima
   if (o.t === 'tree') return o.stage >= 2;
   if (o.t === 'arbusto') return o.stage >= 3;
   if (o.t === 'ftree') return o.age >= 7;
@@ -258,7 +259,9 @@ function faceToward(tx, ty) {
 function toolUseful(tool, tx, ty) {
   [tx, ty] = anchorOf(tx, ty);
   const k = key(tx, ty), o = S.objs.get(k), s = S.soil.get(k);
-  if (o && o.t === 'tree' && o.stage <= 1) return true;
+  if (o && o.t === 'tree' && o.stage === 0) return tool === 'hoe'; // semente enterrada: só a enxada tira
+  if (o && o.t === 'tree' && o.stage === 1) return true;
+  if (o && o.t === 'cogumelo') return tool === 'hoe';
   switch (tool) {
     case 'hoe': return !s && tillable(tx, ty) && !inHouse(tx, ty) && (!o || o.t === 'tuft' || o.t === 'flor');
     case 'can': return W.get(tx, ty) === G.WATER || (o && o.t === 'poco') || (s && !s.wet && S.water > 0);
@@ -292,10 +295,20 @@ function applyTool(tool, tx, ty) {
   const o = S.objs.get(k);
   const soil = S.soil.get(k);
   const cx = tx * 16 + 8, cy = ty * 16 + 10;
-  // mudinhas de árvore quebram com qualquer ferramenta
-  if (o && o.t === 'tree' && o.stage <= 1 && tool !== 'can') {
+  // v14: a semente cai enterrada; só a enxada desenterra (e ela vai para a mochila)
+  if (o && o.t === 'tree' && o.stage === 0) {
+    if (tool !== 'hoe') { SFX.thud(); return; }
+    S.objs.delete(k); burst(cx, cy, COL.tilledL, 7); SFX.dig(); gain(WILD_TREES[o.kind].seed, 1, tx, ty);
+    return;
+  }
+  // cogumelo: a enxada colhe
+  if (o && o.t === 'cogumelo') {
+    if (tool !== 'hoe') { SFX.thud(); return; }
+    colherCogumelo(o, tx, ty); return;
+  }
+  // brotinho de árvore quebra com qualquer ferramenta
+  if (o && o.t === 'tree' && o.stage === 1 && tool !== 'can') {
     S.objs.delete(k); burst(cx, cy, '#6cbf4a', 6); SFX.cut();
-    if (o.stage === 0) gain(WILD_TREES[o.kind].seed, 1, tx, ty);
     return;
   }
   switch (tool) {
@@ -379,8 +392,11 @@ function applyTool(tool, tx, ty) {
       SFX.thud(); return;
     }
     case 'scythe': {
-      const [dx, dy] = DIRS[P1.dir];
-      const tiles = [[tx, ty], [tx + dy, ty + dx], [tx - dy, ty - dx]];
+      // v14: a foice corta um quadrado de 3x3 na frente do jogador (mais a fileira do lado dele)
+      const [px, py] = playerTile();
+      const tiles = [];
+      for (let oy = -1; oy <= 1; oy++) for (let ox = -1; ox <= 1; ox++) tiles.push([tx + ox, ty + oy]);
+      for (const [ax, ay] of [[px - 1, py], [px + 1, py], [px, py - 1], [px, py + 1]]) if (!tiles.some(t => t[0] === ax && t[1] === ay)) tiles.push([ax, ay]);
       let any = false;
       for (const [x, y] of tiles) {
         const kk = key(x, y), oo = S.objs.get(kk);
@@ -420,6 +436,7 @@ function interact(fromUse = false) {
   if (tx === HOUSE.doorX && ty === HOUSE.doorY) { UI.askSleep(); return; }
   if (o && o.t === 'sign') { UI.message(SIGNS[o.text]); return; }
   if (o && o.t === 'arbusto' && o.stage >= 4 && o.esp && o.esp !== 'verde') { colherAmoras(o, tx, ty); return; }
+  if (o && o.t === 'cogumelo') { colherCogumelo(o, tx, ty); return; }
   if (o && o.t === 'quebrada') { UI.message('Camionete velha, quebrada.\nAinda não liga… um dia ela volta a funcionar.'); return; }
   if (o && o.t === 'poco') {
     const it = selItem();
@@ -637,6 +654,7 @@ function atualizarVeiculos(dt) {
 function update(dt) {
   if (W && W.vehicles) atualizarVeiculos(dt);
   if (W && typeof atualizarCaindo === 'function') atualizarCaindo(dt);
+  if (W && typeof atualizarBorboletas === 'function') atualizarBorboletas(dt);
   if (exitMsgT > 0) exitMsgT -= dt;
   // animação de ferramenta
   if (P1.anim) {
@@ -759,6 +777,7 @@ function autoTool(tx, ty) {
   if (o) {
     if (o.t === 'weed' || o.t === 'tuft' || o.t === 'flor') want = 'scythe';
     else if (o.t === 'stone' || o.t === 'boulder' || o.t === 'pedrao') want = 'pick';
+    else if ((o.t === 'tree' && o.stage === 0) || o.t === 'cogumelo') want = 'hoe';
     else if (o.t === 'tocao' || o.t === 'tora') want = 'axe';
     else if (o.t === 'twig' || o.t === 'stump' || o.t === 'treestump' || o.t === 'tree' || o.t === 'arbusto') want = 'axe';
     else if (o.t === 'poco') want = 'can';
@@ -775,7 +794,7 @@ function smartAct(tx, ty, repeat = false) {
   const k = key(tx, ty), s = S.soil.get(k), o = S.objs.get(k);
   let it = selItem();
   const ready = s && s.crop && s.crop.days >= CROPS[s.crop.id].total;
-  const special = (tx === HOUSE.doorX && ty === HOUSE.doorY) || (o && (o.t === 'sign' || (o.t === 'ftree' && o.fruit > 0) || (o.t === 'tree' && o.stage === 4 && o.kind === 'palmeira' && o.cocos > 0) || o.t === 'quebrada' || (o.t === 'arbusto' && o.stage >= 4 && o.frutos > 0) || (o.t === 'parte' && S.objs.get(key(o.ax, o.ay)) && S.objs.get(key(o.ax, o.ay)).t === 'quebrada')));
+  const special = (tx === HOUSE.doorX && ty === HOUSE.doorY) || (o && (o.t === 'sign' || (o.t === 'ftree' && o.fruit > 0) || (o.t === 'tree' && o.stage === 4 && o.kind === 'palmeira' && o.cocos > 0) || o.t === 'quebrada' || o.t === 'cogumelo' || (o.t === 'arbusto' && o.stage >= 4 && o.frutos > 0) || (o.t === 'parte' && S.objs.get(key(o.ax, o.ay)) && S.objs.get(key(o.ax, o.ay)).t === 'quebrada')));
   if (!repeat && (ready || special)) { interact(); HOLD.on = false; return; }
   // árvore adulta: com ferramenta na mão, troca para o machado e corta; sem ferramenta, sacode
   if (!repeat && o && o.t === 'tree' && o.stage === 4 && !(it && it.cat === 'ferramenta' && S.autoTool) && !(it && it.tool === 'axe')) { interact(); return; }
