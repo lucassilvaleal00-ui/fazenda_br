@@ -32,6 +32,16 @@ function florestaCresce() {
     const nx = x + ((Math.random() * 7) | 0) - 3, ny = y + ((Math.random() * 7) | 0) - 3;
     if (livreParaNascer(nx, ny) && !novos.some(n => n[0] === nx && n[1] === ny)) novos.push([nx, ny, { t: 'tree', kind, stage: 0, hp: 10 }]);
   }
+  // arbustos adultos (plantados ou da mata): 10% de chance por noite de nascer um broto a até 2 quadrados
+  const arbustos = [];
+  for (const [k, o] of S.objs) if (o.t === 'arbusto' && o.stage >= 4) { const [x, y] = unkey(k); arbustos.push([x, y]); }
+  for (const d of W.decor) if (d.bush) arbustos.push([d.x, d.y]);
+  for (const [x, y] of arbustos) {
+    if (Math.random() >= 0.10) continue;
+    const nx = x + ((Math.random() * 5) | 0) - 2, ny = y + ((Math.random() * 5) | 0) - 2;
+    if (livreParaNascer(nx, ny) && !novos.some(n => n[0] === nx && n[1] === ny))
+      novos.push([nx, ny, { t: 'arbusto', stage: 1, v: (Math.random() * (SPR.bushVar ? SPR.bushVar.length : 1)) | 0 }]);
+  }
   // capim: 65% de chance por noite de crescer; o capim cheio (4 tufos) espalha para os lados
   for (const [k, o] of S.objs) {
     if (o.t !== 'tuft' || Math.random() >= 0.65) continue;
@@ -134,6 +144,7 @@ function objBlocks(o) {
   if (!o) return false;
   if (o.t === 'tuft') return false;
   if (o.t === 'tree') return o.stage >= 2;
+  if (o.t === 'arbusto') return o.stage >= 3;
   if (o.t === 'ftree') return o.age >= 7;
   return true;
 }
@@ -202,9 +213,9 @@ function toolUseful(tool, tx, ty) {
   switch (tool) {
     case 'hoe': return !s && tillable(tx, ty) && !inHouse(tx, ty) && (!o || o.t === 'tuft');
     case 'can': return W.get(tx, ty) === G.WATER || (s && !s.wet && S.water > 0);
-    case 'axe': return !!o && ['twig', 'stump', 'treestump', 'tree', 'ftree'].includes(o.t);
+    case 'axe': return !!o && ['twig', 'stump', 'treestump', 'tree', 'ftree', 'arbusto'].includes(o.t);
     case 'pick': return (!!o && (o.t === 'stone' || o.t === 'boulder')) || (s && !s.crop);
-    case 'scythe': return !!o && (o.t === 'weed' || o.t === 'tuft');
+    case 'scythe': return !!o && (o.t === 'weed' || o.t === 'tuft' || (o.t === 'arbusto' && o.stage <= 2));
   }
   return false;
 }
@@ -256,6 +267,11 @@ function applyTool(tool, tx, ty) {
     case 'axe': {
       if (!o) { SFX.thud(); return; }
       if (o.t === 'twig') { S.objs.delete(k); burst(cx, cy, COL.woodL, 8); SFX.chop(); gain('madeira', 1 + (Math.random() < .5 ? 1 : 0), tx, ty); return; }
+      if (o.t === 'arbusto') {
+        o.hp = (o.hp ?? (o.stage >= 4 ? 4 : 1)) - 1; W.shakes.set(k, 0.25); burst(cx, cy - 4, COL.grassL, 6); SFX.chop();
+        if (o.hp <= 0) { S.objs.delete(k); gain('fibra', 1, tx, ty); if (o.stage >= 4) gain('madeira', 2, tx, ty); }
+        return;
+      }
       if (o.t === 'stump' || o.t === 'treestump') {
         o.hp = (o.hp || 5) - 1; burst(cx, cy, COL.woodL, 5); SFX.chop(); W.shakes.set(k, 0.2);
         if (o.hp <= 0) { S.objs.delete(k); gain('madeira', o.t === 'stump' ? 3 : 4, tx, ty); if (Math.random() < .3) gain('seiva', 1, tx, ty); }
@@ -266,7 +282,7 @@ function applyTool(tool, tx, ty) {
         if (o.stage < 4) { if (o.hp <= 7) { S.objs.delete(k); gain('madeira', o.stage === 3 ? 3 : 1, tx, ty); } return; }
         if (o.hp <= 0) {
           W.falling.push({ kind: o.kind, x: tx, y: ty, t: 0, dir: P1.x < cx ? 1 : -1 });
-          S.objs.set(k, { t: 'treestump', hp: 5 });
+          S.objs.set(k, { t: 'treestump', hp: 5, kind: o.kind });
           SFX.fall();
           gain('madeira', 10 + ((Math.random() * 5) | 0), tx, ty);
           if (Math.random() < .5) gain('seiva', 1 + ((Math.random() * 2) | 0), tx, ty);
@@ -297,7 +313,7 @@ function applyTool(tool, tx, ty) {
       let any = false;
       for (const [x, y] of tiles) {
         const kk = key(x, y), oo = S.objs.get(kk);
-        if (oo && (oo.t === 'weed' || oo.t === 'tuft')) {
+        if (oo && (oo.t === 'weed' || oo.t === 'tuft' || (oo.t === 'arbusto' && oo.stage <= 2))) {
           S.objs.delete(kk); any = true; burst(x * 16 + 8, y * 16 + 10, COL.grassL, 6);
           if (oo.t === 'weed' && Math.random() < .5) gain('fibra', 1, x, y);
         }
@@ -428,6 +444,8 @@ function newDay() {
       // como no Stardew: 20% de chance por dia de passar de fase; não vira árvore adulta colada em outra árvore adulta
       if (o.stage < 4 && Math.random() < 0.2 && !(o.stage === 3 && arvoreAdultaPerto(k))) { o.stage++; if (o.stage === 4) o.hp = 10; }
       else if (o.stage === 4 && !o.seed && Math.random() < 0.05) o.seed = true;
+    } else if (o.t === 'arbusto') {
+      if (o.stage < 4 && Math.random() < 0.2) o.stage++;
     } else if (o.t === 'ftree') {
       o.age++;
       if (o.age >= 28 && o.fruit < 3) o.fruit++;
@@ -571,7 +589,7 @@ function autoTool(tx, ty) {
   if (o) {
     if (o.t === 'weed' || o.t === 'tuft') want = 'scythe';
     else if (o.t === 'stone' || o.t === 'boulder') want = 'pick';
-    else if (o.t === 'twig' || o.t === 'stump' || o.t === 'treestump' || (o.t === 'tree' && o.stage >= 2 && o.stage < 4)) want = 'axe';
+    else if (o.t === 'twig' || o.t === 'stump' || o.t === 'treestump' || o.t === 'tree' || o.t === 'arbusto') want = 'axe';
   } else if (W.get(tx, ty) === G.WATER) want = 'can';
   else if (s) { if (!s.wet && (s.crop || (it && it.tool === 'hoe'))) want = 'can'; }
   if (!want || (it && it.tool === want)) return;
@@ -587,7 +605,8 @@ function smartAct(tx, ty, repeat = false) {
   const ready = s && s.crop && s.crop.days >= CROPS[s.crop.id].total;
   const special = (tx === HOUSE.doorX && ty === HOUSE.doorY) || (o && (o.t === 'sign' || (o.t === 'ftree' && o.fruit > 0)));
   if (!repeat && (ready || special)) { interact(); HOLD.on = false; return; }
-  if (!repeat && o && o.t === 'tree' && o.stage === 4 && !(it && it.tool === 'axe')) { interact(); return; }
+  // árvore adulta: com ferramenta na mão, troca para o machado e corta; sem ferramenta, sacode
+  if (!repeat && o && o.t === 'tree' && o.stage === 4 && !(it && it.cat === 'ferramenta' && S.autoTool) && !(it && it.tool === 'axe')) { interact(); return; }
   if (it && it.cat !== 'ferramenta') {
     if (repeat) return;
     // semente em terra ainda não arada: troca para a enxada

@@ -119,7 +119,7 @@ function buildMap() {
       const q = rnd();
       let o;
       if (q < 0.4) o = { t: 'weed', v: (rnd() * 3) | 0 };
-      else if (q < 0.65) o = { t: 'stone', v: (rnd() * 2) | 0 };
+      else if (q < 0.65) o = { t: 'stone', v: (rnd() * 6) | 0 };
       else if (q < 0.86) o = { t: 'twig' };
       else if (q < 0.94) o = { t: 'stump', hp: 5 };
       else o = { t: 'boulder', hp: 5 };

@@ -355,6 +355,38 @@ function buildPlayer() {
   SPR.player.left = SPR.player.right.map(flipH);
 }
 
+function tocoDaArvore(tree) {
+  const H = 14, W = tree.width, y0 = tree.height - H;
+  const img = tree.getContext('2d').getImageData(0, y0, W, H), d = img.data;
+  const verde = i => d[i + 1] > d[i] + 8; // folhas: fora do toco
+  // largura do tronco no meio do toco (acima das raízes)
+  const span = row => { let a = W, b = -1; for (let x = 0; x < W; x++) { const i = (row * W + x) * 4; if (d[i + 3] && !verde(i)) { a = Math.min(a, x); b = Math.max(b, x); } } return [a, b]; };
+  const [tMin, tMax] = span(5);
+  if (tMax < 0) return SPR.stump;
+  // apaga folhas e galhos fora do tronco nas linhas de cima
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    const i = (y * W + x) * 4;
+    if (verde(i) || (y < 6 && (x < tMin - 1 || x > tMax + 1))) d[i + 3] = 0;
+  }
+  let minX = W, maxX = -1, clara = null, lum = -1;
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    const i = (y * W + x) * 4; if (!d[i + 3]) continue;
+    minX = Math.min(minX, x); maxX = Math.max(maxX, x);
+    const l = d[i] + d[i + 1] + d[i + 2]; if (y < 6 && l > lum) { lum = l; clara = [d[i], d[i + 1], d[i + 2]]; }
+  }
+  const tmp = document.createElement('canvas'); tmp.width = W; tmp.height = H; tmp.getContext('2d').putImageData(img, 0, 0);
+  const [c, x] = makeCanvas(16, 16);
+  const w = maxX - minX + 1, dx = Math.round(8 - (minX + w / 2)), dy = 16 - H;
+  x.drawImage(tmp, minX, 0, w, H, minX + dx, dy, w, H);
+  if (clara) {
+    const cx = (tMin + tMax) / 2 + dx, rx = Math.max(2, (tMax - tMin) / 2);
+    x.fillStyle = `rgb(${Math.min(255, clara[0] + 40)},${Math.min(255, clara[1] + 30)},${Math.min(255, clara[2] + 20)})`;
+    x.beginPath(); x.ellipse(cx + 0.5, dy + 1, rx, 1.6, 0, 0, Math.PI * 2); x.fill();
+    x.fillStyle = `rgb(${clara[0]},${clara[1]},${clara[2]})`; x.fillRect(Math.round(cx - 1), dy, 2, 1);
+  }
+  return c;
+}
+
 function buildAllSprites() {
   buildTerrain(); buildDebris(); buildHouse(); buildTrees(); buildCrops(); buildIcons(); buildPlayer();
   // árvores de enfeite: usa os PNGs quando carregaram
@@ -365,4 +397,8 @@ function buildAllSprites() {
     if (v.length) { SPR.treeVar[kind] = v; SPR.tree[kind] = v[0]; }
   }
   for (const kind in MUDAS_IMG) MUDAS_IMG[kind].forEach((c, i) => { if (c && SPR.treeYoung[kind]) SPR.treeYoung[kind][i + 1] = c; });
+  // tocos: a base do tronco de cada árvore (mesmo desenho), com o corte por cima
+  aplicarExtras();
+  SPR.stumpVar = {};
+  for (const kind in SPR.treeVar) SPR.stumpVar[kind] = SPR.treeVar[kind].map(tocoDaArvore);
 }

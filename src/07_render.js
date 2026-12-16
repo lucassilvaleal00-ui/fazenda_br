@@ -71,12 +71,13 @@ function soilMask(x, y) {
 function objSprite(o, tx, ty) {
   const X = tx * 16, Y = ty * 16;
   switch (o.t) {
-    case 'weed': return [SPR.weed[o.v || 0], X, Y];
-    case 'stone': return [SPR.stone[o.v || 0], X, Y];
+    case 'weed': return [SPR.weed[(o.v || 0) % SPR.weed.length], X, Y];
+    case 'stone': return [SPR.stone[(o.v || 0) % SPR.stone.length], X, Y];
     case 'twig': return [SPR.twig, X, Y];
-    case 'stump': case 'treestump': return [SPR.stump, X, Y];
+    case 'stump': case 'treestump': return [stumpImg(o, X / 16, Y / 16), X, Y];
     case 'boulder': return [SPR.boulder, X, Y];
-    case 'tuft': return [SPR.tuftN[Math.min(4, o.n || 4)][o.v || 0], X, Y];
+    case 'tuft': { const im = SPR.tuftN[Math.min(4, o.n || 4)][o.v || 0]; return [im, X + 8 - (im.width >> 1), Y + 16 - im.height]; }
+    case 'arbusto': { const im = o.stage >= 4 ? bushImg(0, 0, o.v) : SPR.bushStage ? SPR.bushStage[o.stage - 1] : SPR.bush; return [im, X + 8 - (im.width >> 1), Y + 16 - im.height]; }
     case 'pot': return [SPR.pot, X, Y];
     case 'sign': return [SPR.sign, X, Y - 16];
     case 'fence': return [o.d === 'h' ? SPR.fenceH : o.d === 'v' ? SPR.fenceV : SPR.fencePost, X, Y - 16];
@@ -151,7 +152,7 @@ function render(dt) {
   }
   for (const d of W.decor) {
     if (d.x < x0 - 2 || d.x > x1 + 2 || d.y < y0 || d.y > y1 + 4) continue;
-    if (d.bush) list.push({ z: d.y * 16 + 15, img: SPR.bush, x: d.x * 16 - 8, y: d.y * 16 - 14 });
+    if (d.bush) { const im = bushImg(d.x, d.y); list.push({ z: d.y * 16 + 15, img: im, x: d.x * 16 + 8 - (im.width >> 1), y: d.y * 16 + 18 - im.height }); }
     else list.push({ z: d.y * 16 + 15, img: treeImg(d.kind, d.x, d.y), x: d.x * 16 - 16, y: d.y * 16 + 16 - 80, big: true });
   }
   list.push({ z: (HOUSE.y + HOUSE.h) * 16 - 1, img: SPR.house, x: HOUSE.x * 16, y: HOUSE.y * 16, house: true });
