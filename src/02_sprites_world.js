@@ -8,8 +8,8 @@ const RP = {
   pine: rp('#163b22', '#1d4d2b', '#2f7040', '#4f9455', '#7cb877'),
   yellow: rp('#9a6a1c', '#c48d25', '#f0c23a', '#fde27e', '#fff3bf'),
   dirt: rp('#7a4224', '#a9612f', '#c97a42', '#dc9156', '#e8ae72'),
-  tilled: rp('#4f2a18', '#673820', '#82492a', '#96583a', '#a86a44'),
-  wet: rp('#2b170d', '#3c2113', '#4e2c1a', '#5e3622', '#6e4230'),
+  tilled: rp('#5a3620', '#7a4e2e', '#9a6a42', '#b4845a', '#cba074'),
+  wet: rp('#170c07', '#24140b', '#331d11', '#43281a', '#5a3a28'),
   path: rp('#9a7346', '#b98d58', '#d7ad74', '#e6c48f', '#f2dcae'),
   water: rp('#1f5a96', '#2a6fb3', '#3b8fd2', '#62b1ec', '#d8f2ff'),
   stone: rp('#4e4d49', '#6c6c66', '#8f8f88', '#adada4', '#cfcfc6'),
@@ -125,9 +125,22 @@ function buildTerrain() {
     const r = kind === 'dry' ? RP.tilled : RP.wet;
     for (let m = 0; m < 16; m++) SPR.tilled[kind][m] = sprite(16, 16, c => {
       R(c, 0, 0, 16, 16, r.base);
-      for (let y = 1; y < 16; y += 4) { R(c, 0, y, 16, 1, r.l); R(c, 0, y + 2, 16, 1, r.d); }
+      // sulcos da enxada: crista clara em cima, sombra embaixo
       const rnd = makeRng(900 + m);
-      for (let k = 0; k < 4; k++) { const x = (rnd() * 15) | 0, y = (rnd() * 15) | 0; P(c, x, y, r.ll); P(c, x + 1, y + 1, r.dd); }
+      for (let y = 1; y < 16; y += 4) {
+        // sulco irregular: pedaços de crista com falhas e degraus de 1 px
+        let x = 0;
+        while (x < 16) {
+          const len = 3 + ((rnd() * 5) | 0), dy = rnd() < .3 ? 1 : 0;
+          R(c, x, y + dy, len, 1, r.l); R(c, x, y + 2 + dy, len, 1, r.d);
+          if (rnd() < .5) P(c, x + 1, y + dy, r.ll);
+          x += len + (rnd() < .6 ? 1 : 2);
+        }
+      }
+      // torrões em pares
+      for (let k = 0; k < 5; k++) { const x = 1 + ((rnd() * 13) | 0), y = 1 + ((rnd() * 13) | 0); P(c, x, y, r.ll); P(c, x + 1, y, r.l); P(c, x + 1, y + 1, r.dd); }
+      // terra molhada: brilho de umidade
+      if (kind === 'wet') for (let k = 0; k < 3; k++) { const x = 2 + ((rnd() * 11) | 0), y = 2 + ((rnd() * 11) | 0); P(c, x, y, '#6a4a36'); }
       // bordas arredondadas onde não liga
       if (!(m & 1)) { R(c, 0, 0, 16, 1, r.dd); R(c, 0, 1, 16, 1, r.ll); }
       if (!(m & 4)) { R(c, 0, 15, 16, 1, r.dd); R(c, 0, 14, 16, 1, r.d); }

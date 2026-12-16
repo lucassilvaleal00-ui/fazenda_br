@@ -12,7 +12,11 @@ Jogo de fazenda em pixel art com tema brasileiro, feito para jogar no navegador 
 - Mochila com 36 espaços e barra de atalhos com 12
 - Ferramentas: enxada, regador, machado, picareta e foice
 - Cultivos da primavera: alface, cenoura, batata-doce, couve, mandioca, feijão, morango e margarida
-- Árvores: ipê-amarelo, jequitibá e araucária (nascem de sementes) e as frutíferas jabuticabeira e cajueiro
+- Árvores de enfeite (não dão fruto): ipê-amarelo, ipê-roxo, jatobá, paineira, palmeira, pau-brasil e pinheiro, com várias versões de cada. Cortadas, dão madeira e às vezes a semente
+- Crescimento como no Stardew: semente, broto, muda, arbusto e árvore; 20% de chance por dia de passar de fase; não vira árvore adulta colada em outra árvore adulta
+- Desenhos das árvores e mudas: imagem enviada pelo dono do projeto, reduzida para o tamanho do jogo (src/00_arvores_png.js)
+- Árvores frutíferas: jabuticabeira e cajueiro
+- Terra arada: clara quando seca, bem escura quando molhada. Terra regada não some; terra vazia e seca há mais de 2 dias tem 50% de chance de sumir a cada noite
 
 ## Controles no celular
 | Ação | Como |

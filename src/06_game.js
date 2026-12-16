@@ -13,6 +13,17 @@ let S = null; // estado salvo
 const key = (x, y) => x + ',' + y;
 const unkey = k => k.split(',').map(Number);
 
+function arvoreAdultaPerto(k) {
+  const [x, y] = unkey(k);
+  for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+    if (!dx && !dy) continue;
+    const o = S.objs.get(key(x + dx, y + dy));
+    if (o && ((o.t === 'tree' && o.stage >= 4) || (o.t === 'ftree' && o.age >= 28))) return true;
+    if (W && W.decor && W.decor.some(d => !d.bush && d.x === x + dx && d.y === y + dy)) return true;
+  }
+  return false;
+}
+
 function newGameState(name) {
   const m = buildMap();
   const inv = new Array(INV_SIZE).fill(null);
@@ -39,6 +50,9 @@ function loadGame() {
     if (d.autoTool === undefined) d.autoTool = true;
     d.objs = new Map(d.objs); d.soil = new Map(d.soil);
     for (const [k, o] of d.objs) if (o.t === 'sign' && o.text === 'estufa') d.objs.delete(k); // estufa removida na v2
+    // v3: árvores e sementes antigas viram as novas árvores de enfeite
+    for (const o of d.objs.values()) if (o.t === 'tree' && OLD_TREES[o.kind]) o.kind = OLD_TREES[o.kind];
+    for (const sl of d.inv) if (sl && OLD_ITEMS[sl.id]) sl.id = OLD_ITEMS[sl.id];
     return d;
   } catch (e) { return null; }
 }
@@ -278,7 +292,8 @@ function interact(fromUse = false) {
   }
   if (o && o.t === 'tree' && o.stage === 4) {
     W.shakes.set(k, 0.4); SFX.rustle();
-    if (!o.shaken) { o.shaken = true; if (Math.random() < .55) gain(WILD_TREES[o.kind].seed, 1, tx, ty); }
+    // árvore de enfeite: só balança e solta umas folhas/flores (não dá fruto)
+    burst(tx * 16 + 8, ty * 16 - 30, TREE_PETAL[o.kind] || COL.grassL, 6);
     return;
   }
   // plantar / comer com item na mão
@@ -362,16 +377,21 @@ function newDay() {
   const rainToday = S.tomorrow === 'chuva';
   // cultivos
   for (const [k, s] of S.soil) {
-    if (s.crop) {
-      if (s.wet) s.crop.days++;
-    } else if (!s.wet && Math.random() < 0.12) { S.soil.delete(k); continue; }
+    if (s.crop && s.wet) s.crop.days++;
+    // terra regada não some; terra vazia e seca há 2 dias ou mais tem 50% de chance de sumir à noite
+    if (s.wet) s.dry = 0;
+    else {
+      s.dry = (s.dry || 0) + 1;
+      if (!s.crop && s.dry > 2 && Math.random() < 0.5) { S.soil.delete(k); continue; }
+    }
     s.wet = rainToday;
   }
   // árvores
   for (const [k, o] of S.objs) {
     if (o.t === 'tree') {
       o.shaken = false;
-      if (o.stage < 4 && Math.random() < 0.2) { o.stage++; if (o.stage === 4) o.hp = 10; }
+      // como no Stardew: 20% de chance por dia de passar de fase; não vira árvore adulta colada em outra árvore adulta
+      if (o.stage < 4 && Math.random() < 0.2 && !(o.stage === 3 && arvoreAdultaPerto(k))) { o.stage++; if (o.stage === 4) o.hp = 10; }
     } else if (o.t === 'ftree') {
       o.age++;
       if (o.age >= 28 && o.fruit < 3) o.fruit++;

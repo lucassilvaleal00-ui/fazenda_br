@@ -82,6 +82,7 @@ function buildMap() {
   objs.set(k(76, 12), { t: 'sign', text: 'leste' });
   objs.set(k(8, 57), { t: 'sign', text: 'sul' });
 
+  const pick = (rnd, list) => { let t = rnd() * list.reduce((a, b) => a + b[1], 0); for (const [k2, w] of list) { if ((t -= w) < 0) return k2; } return list[0][0]; };
   const nearTree = (x, y) => {
     for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) {
       const o = objs.get(k(x + dx, y + dy)); if (o && (o.t === 'tree')) return true;
@@ -91,11 +92,11 @@ function buildMap() {
   for (let y = 0; y < MH; y++) for (let x = 0; x < MW; x++) {
     const g = get(x, y);
     if (g === G.FOREST) {
-      if (rnd() < 0.42 && !decor.some(d => Math.abs(d.x - x) < 2 && Math.abs(d.y - y) < 2)) decor.push({ x, y, kind: rnd() < .15 ? 'ipe' : rnd() < .3 ? 'araucaria' : 'jequitiba', bush: rnd() < 0.3 });
+      if (rnd() < 0.42 && !decor.some(d => Math.abs(d.x - x) < 2 && Math.abs(d.y - y) < 2)) decor.push({ x, y, kind: pick(rnd, [['jatoba', 4], ['pau_brasil', 3], ['pinheiro', 3], ['paineira', 1], ['ipe', 1.2], ['ipe_roxo', 1.2]]), bush: rnd() < 0.3 });
       continue;
     }
     if (g === G.PLAT) {
-      if (rnd() < 0.14 && !decor.some(d => Math.abs(d.x - x) < 2 && Math.abs(d.y - y) < 2)) decor.push({ x, y, kind: rnd() < .4 ? 'araucaria' : 'jequitiba' });
+      if (rnd() < 0.14 && !decor.some(d => Math.abs(d.x - x) < 2 && Math.abs(d.y - y) < 2)) decor.push({ x, y, kind: pick(rnd, [['palmeira', 3], ['pinheiro', 2], ['ipe', 1], ['ipe_roxo', 1], ['paineira', 1]]) });
       continue;
     }
     if (g !== G.DIRT && g !== G.GRASS) continue;
@@ -108,7 +109,7 @@ function buildMap() {
     const nearHome = x > 46 && y < 28;
     const treeChance = nearHome ? 0 : forestN > 0.7 ? 0.4 : forestN > 0.58 ? 0.08 : 0.01;
     if (!nearWater && rnd() < treeChance && !nearTree(x, y) && get(x, y - 1) !== G.CLIFF) {
-      const kind = x < 30 && rnd() < .5 ? 'araucaria' : rnd() < .25 ? 'ipe' : 'jequitiba';
+      const kind = pick(rnd, [['jatoba', 3], ['pinheiro', 2], ['ipe', 2], ['ipe_roxo', 2], ['paineira', 1], ['pau_brasil', 2], ['palmeira', 1.5]]);
       objs.set(key, { t: 'tree', kind, stage: 4, hp: 10 });
       continue;
     }

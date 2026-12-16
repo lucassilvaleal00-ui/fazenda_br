@@ -353,7 +353,8 @@ function loop(t) {
   requestAnimationFrame(loop);
 }
 
-window.addEventListener('load', () => {
+window.addEventListener('load', async () => {
+  await carregarArvoresPNG();
   buildAllSprites();
   initCanvas();
   UI.init();

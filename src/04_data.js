@@ -31,9 +31,14 @@ const ITEMS = {
   caju:       { name: 'Caju', cat: 'fruta', price: 80, energy: 15, desc: 'Fruta suculenta com a castanha na ponta.' },
   muda_jabuticabeira: { name: 'Muda de Jabuticabeira', cat: 'muda', fruit: 'jabuticabeira', price: 300, desc: 'Árvore frutífera. Precisa de espaço livre ao redor. Adulta em 28 dias; dá frutos na primavera.' },
   muda_cajueiro:      { name: 'Muda de Cajueiro', cat: 'muda', fruit: 'cajueiro', price: 300, desc: 'Árvore frutífera. Precisa de espaço livre ao redor. Adulta em 28 dias; dá frutos na primavera.' },
-  pinhao:        { name: 'Pinhão', cat: 'semente_arvore', tree: 'araucaria', price: 15, desc: 'Semente da araucária. Plante para nascer uma árvore.' },
-  sem_ipe:       { name: 'Semente de Ipê', cat: 'semente_arvore', tree: 'ipe', price: 5, desc: 'Plante para nascer um ipê-amarelo.' },
-  sem_jequitiba: { name: 'Semente de Jequitibá', cat: 'semente_arvore', tree: 'jequitiba', price: 5, desc: 'Plante para nascer um jequitibá.' },
+  // árvores de enfeite: não dão fruto
+  sem_ipe:        { name: 'Semente de Ipê-amarelo', cat: 'semente_arvore', tree: 'ipe', price: 5, desc: 'Árvore de enfeite, toda coberta de flores amarelas.' },
+  sem_ipe_roxo:   { name: 'Semente de Ipê-roxo', cat: 'semente_arvore', tree: 'ipe_roxo', price: 5, desc: 'Árvore de enfeite, toda coberta de flores roxas.' },
+  sem_jatoba:     { name: 'Semente de Jatobá', cat: 'semente_arvore', tree: 'jatoba', price: 5, desc: 'Árvore de enfeite, grande e de copa fechada.' },
+  sem_paineira:   { name: 'Semente de Paineira', cat: 'semente_arvore', tree: 'paineira', price: 5, desc: 'Árvore de enfeite, de tronco barrigudo e flores rosa.' },
+  sem_palmeira:   { name: 'Semente de Palmeira', cat: 'semente_arvore', tree: 'palmeira', price: 5, desc: 'Palmeira de enfeite. Não dá coco.' },
+  sem_pau_brasil: { name: 'Semente de Pau-brasil', cat: 'semente_arvore', tree: 'pau_brasil', price: 5, desc: 'Árvore de enfeite, de copa verde fechada.' },
+  sem_pinheiro:   { name: 'Pinha', cat: 'semente_arvore', tree: 'pinheiro', price: 5, desc: 'Plante para nascer um pinheiro de enfeite.' },
   // materiais
   madeira: { name: 'Madeira', cat: 'material', price: 2, desc: 'Material de construção.' },
   pedra:   { name: 'Pedra', cat: 'material', price: 2, desc: 'Material de construção.' },
@@ -67,11 +72,20 @@ function cropStage(c, days) {
   return def.vis[i];
 }
 
+// árvores de enfeite (não dão fruto; cortadas, dão madeira e às vezes a semente)
 const WILD_TREES = {
-  ipe:       { name: 'Ipê-amarelo', seed: 'sem_ipe' },
-  jequitiba: { name: 'Jequitibá', seed: 'sem_jequitiba' },
-  araucaria: { name: 'Araucária', seed: 'pinhao' }
+  ipe:        { name: 'Ipê-amarelo', seed: 'sem_ipe' },
+  ipe_roxo:   { name: 'Ipê-roxo', seed: 'sem_ipe_roxo' },
+  jatoba:     { name: 'Jatobá', seed: 'sem_jatoba' },
+  paineira:   { name: 'Paineira', seed: 'sem_paineira' },
+  palmeira:   { name: 'Palmeira', seed: 'sem_palmeira' },
+  pau_brasil: { name: 'Pau-brasil', seed: 'sem_pau_brasil' },
+  pinheiro:   { name: 'Pinheiro', seed: 'sem_pinheiro' }
 };
+const TREE_PETAL = { ipe: '#f0c23a', ipe_roxo: '#d87abc', paineira: '#f59ab8', jatoba: '#357233', palmeira: '#5fac4a', pau_brasil: '#4a8f3b', pinheiro: '#2f7a3a' };
+// nomes antigos (saves da v1/v2)
+const OLD_TREES = { jequitiba: 'jatoba', araucaria: 'pinheiro' };
+const OLD_ITEMS = { pinhao: 'sem_pinheiro', sem_jequitiba: 'sem_jatoba' };
 const FRUIT_TREES = {
   jabuticabeira: { name: 'Jabuticabeira', fruit: 'jabuticaba' },
   cajueiro:      { name: 'Cajueiro', fruit: 'caju' }
@@ -81,7 +95,7 @@ const START_ITEMS = [
   ['enxada', 1], ['regador', 1], ['machado', 1], ['picareta', 1], ['foice', 1],
   ['sem_alface', 15], ['sem_cenoura', 10], ['sem_couve', 5], ['sem_batatadoce', 5],
   ['sem_mandioca', 5], ['sem_feijao', 5], ['sem_morango', 5], ['sem_margarida', 5],
-  ['muda_jabuticabeira', 1], ['muda_cajueiro', 1], ['pinhao', 2]
+  ['muda_jabuticabeira', 1], ['muda_cajueiro', 1], ['sem_ipe', 1], ['sem_ipe_roxo', 1]
 ];
 
 const DAYS_PT = ['Seg.', 'Ter.', 'Qua.', 'Qui.', 'Sex.', 'Sáb.', 'Dom.'];

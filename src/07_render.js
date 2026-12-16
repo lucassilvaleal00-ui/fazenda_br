@@ -80,7 +80,7 @@ function objSprite(o, tx, ty) {
     case 'pot': return [SPR.pot, X, Y];
     case 'sign': return [SPR.sign, X, Y - 16];
     case 'fence': return [o.d === 'h' ? SPR.fenceH : o.d === 'v' ? SPR.fenceV : SPR.fencePost, X, Y - 16];
-    case 'tree': return o.stage >= 4 ? [SPR.tree[o.kind], X - 16, Y + 16 - 80, true] : [SPR.treeYoung[o.kind][o.stage], X, Y - 16];
+    case 'tree': return o.stage >= 4 ? [treeImg(o.kind, X / 16, Y / 16), X - 16, Y + 16 - 80, true] : [SPR.treeYoung[o.kind][o.stage], X, Y - 16];
     case 'ftree': {
       if (o.age >= 28) return [SPR.tree[o.kind], X - 16, Y + 16 - 80, true];
       const st = o.age < 7 ? 1 : o.age < 14 ? 2 : 3;
@@ -152,7 +152,7 @@ function render(dt) {
   for (const d of W.decor) {
     if (d.x < x0 - 2 || d.x > x1 + 2 || d.y < y0 || d.y > y1 + 4) continue;
     if (d.bush) list.push({ z: d.y * 16 + 15, img: SPR.bush, x: d.x * 16 - 8, y: d.y * 16 - 14 });
-    else list.push({ z: d.y * 16 + 15, img: SPR.tree[d.kind], x: d.x * 16 - 16, y: d.y * 16 + 16 - 80, big: true });
+    else list.push({ z: d.y * 16 + 15, img: treeImg(d.kind, d.x, d.y), x: d.x * 16 - 16, y: d.y * 16 + 16 - 80, big: true });
   }
   list.push({ z: (HOUSE.y + HOUSE.h) * 16 - 1, img: SPR.house, x: HOUSE.x * 16, y: HOUSE.y * 16, house: true });
   if (UI.started) list.push({ z: P1.y, player: true });
@@ -180,7 +180,7 @@ function render(dt) {
     const p = Math.min(1, f.t / 0.8);
     ctx.save(); ctx.globalAlpha = 1 - Math.max(0, (f.t - 0.7) / 0.4);
     ctx.translate(f.x * 16 + 8, f.y * 16 + 14); ctx.rotate(f.dir * p * p * 1.5);
-    ctx.drawImage(SPR.tree[f.kind], -24, -76); ctx.restore();
+    ctx.drawImage(f.ftree ? SPR.tree[f.kind] : treeImg(f.kind, f.x, f.y), -24, -76); ctx.restore();
   }
   // partículas
   for (const e of W.effects) { ctx.fillStyle = e.c; ctx.fillRect(Math.round(e.x), Math.round(e.y), e.s, e.s); }

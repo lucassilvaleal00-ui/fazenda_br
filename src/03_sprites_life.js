@@ -11,7 +11,16 @@ const RP2 = {
   root: rp('#4f2f18', '#6a4326', '#9a6a42', '#b8875a', '#f2e7cf'),
   caju: rp('#8f1a12', '#c22e1e', '#e8432f', '#ff8a4a', '#ffd166'),
   nut: rp('#4f463c', '#6b6054', '#8a7a6a', '#b0a08e', '#d0c4b4'),
-  straw: rp('#9a7428', '#c3963f', '#e9c86f', '#f8e3a3', '#fff6d6')
+  straw: rp('#9a7428', '#c3963f', '#e9c86f', '#f8e3a3', '#fff6d6'),
+  ipeRoxo: rp('#4f1a46', '#7d2a6c', '#b04a98', '#d87abc', '#f4b6dc'),
+  barkJatoba: rp('#3e3730', '#5f554a', '#857868', '#a69684', '#c2b4a0'),
+  leafJatoba: rp('#102a15', '#183f1d', '#245728', '#357233', '#538f48'),
+  barkPaineira: rp('#33402e', '#4c5c42', '#6b7d58', '#8a9c72', '#aebd92'),
+  flor: rp('#7a1f40', '#b03a63', '#e06a92', '#f59ab8', '#ffd0e0'),
+  barkPalm: rp('#4a3a28', '#6b553a', '#8c7350', '#a98f68', '#c4ab84'),
+  palm: rp('#1d4a1c', '#2c6a27', '#3f8a33', '#5fac4a', '#8ccc6a'),
+  barkPau: rp('#2e0f0c', '#4a1a14', '#6e2c22', '#8f4232', '#ad5a46'),
+  leafPau: rp('#163a17', '#21521f', '#307029', '#4a8f3b', '#6dae55')
 };
 
 function trunk(ctx, x, y0, y1, w, r) {
@@ -27,28 +36,70 @@ function branch(ctx, x0, y0, x1, y1, r) { L(ctx, x0, y0, x1, y1, r.base); L(ctx,
 
 function buildTrees() {
   SPR.tree = {};
-  SPR.tree.ipe = sprite(48, 80, c => {
-    trunk(c, 20, 46, 79, 8, RP2.barkIpe);
-    branch(c, 22, 50, 12, 36, RP2.barkIpe); branch(c, 25, 49, 36, 35, RP2.barkIpe);
-    canopy(c, 24, 32, 23, 26, RP.yellow, 22, 11);
-    const rnd = makeRng(12);
-    for (let k = 0; k < 9; k++) blob(c, 8 + rnd() * 32, 14 + rnd() * 32, 1.8, 1.4, RP.leaf, false);
+  // ----- árvores de enfeite (v3): não dão fruto -----
+  const ipeTree = (flor, seed) => sprite(48, 80, c => {
+    trunk(c, 21, 44, 79, 6, RP2.barkIpe);
+    branch(c, 23, 50, 11, 33, RP2.barkIpe); branch(c, 25, 48, 37, 31, RP2.barkIpe); branch(c, 24, 46, 23, 24, RP2.barkIpe);
+    branch(c, 14, 38, 8, 30, RP2.barkIpe); branch(c, 34, 36, 41, 29, RP2.barkIpe);
+    // ipê floresce sem folhas: cachos de flor nas pontas dos galhos
+    canopy(c, 12, 29, 11, 9, flor, 9, seed);
+    canopy(c, 36, 27, 11, 9, flor, 9, seed + 1);
+    canopy(c, 24, 19, 13, 10, flor, 11, seed + 2);
+    const rnd = makeRng(seed + 7);
+    for (let k = 0; k < 6; k++) blob(c, 8 + rnd() * 32, 16 + rnd() * 22, 1.5, 1.2, RP.leaf, false);
+    for (let k = 0; k < 7; k++) { const x = 6 + rnd() * 36, y = 70 + rnd() * 8; P(c, x, y, flor.base); P(c, x + 1, y, flor.l); } // flores caídas no chão
   });
-  SPR.tree.jequitiba = sprite(48, 80, c => {
-    trunk(c, 20, 48, 79, 8, RP.bark);
-    branch(c, 22, 52, 13, 40, RP.bark);
-    canopy(c, 24, 32, 23, 27, RP.leaf, 22, 21);
+  SPR.tree.ipe = ipeTree(RP.yellow, 12);
+  SPR.tree.ipe_roxo = ipeTree(RP2.ipeRoxo, 22);
+  SPR.tree.jatoba = sprite(48, 80, c => {
+    trunk(c, 19, 46, 79, 10, RP2.barkJatoba);
+    branch(c, 21, 52, 10, 40, RP2.barkJatoba); branch(c, 27, 50, 38, 40, RP2.barkJatoba);
+    canopy(c, 24, 30, 23, 26, RP2.leafJatoba, 24, 33);
   });
-  SPR.tree.araucaria = sprite(48, 80, c => {
-    trunk(c, 22, 10, 79, 5, RP.bark);
-    const tier = (y, span, up, seed) => {
-      for (const s of [-1, 1]) {
-        branch(c, 24, y + 5, 24 + s * (span - 3), y - up + 1, RP.bark);
-        canopy(c, 24 + s * span, y - up, 7, 3.5, RP.pine, 4, seed + s);
-      }
-    };
-    tier(50, 11, 5, 30); tier(38, 15, 7, 40); tier(26, 18, 7, 50);
-    canopy(c, 24, 11, 22, 7, RP.pine, 14, 60); // copa em taça
+  SPR.tree.paineira = sprite(48, 80, c => {
+    // tronco em forma de garrafa, verde-acinzentado, com espinhos
+    const r = RP2.barkPaineira;
+    for (let y = 34; y < 80; y++) {
+      const t = (y - 34) / 45, half = Math.round(3 + 5 * Math.sin(Math.PI * Math.min(1, t * 1.15)) * (t < .9 ? 1 : .8));
+      R(c, 24 - half, y, half * 2, 1, r.base); P(c, 24 - half, y, r.l); P(c, 25 - half, y, r.l);
+      R(c, 24 + half - 3, y, 3, 1, r.d);
+    }
+    const rnd = makeRng(71);
+    for (let k = 0; k < 16; k++) { const y = 40 + rnd() * 36, x = 19 + rnd() * 10; P(c, x, y, r.dd); P(c, x, y - 1, r.ll); }
+    R(c, 14, 77, 20, 3, r.base); R(c, 30, 77, 4, 3, r.d);
+    branch(c, 22, 38, 10, 26, r); branch(c, 26, 37, 38, 25, r);
+    canopy(c, 24, 24, 24, 15, RP.leaf, 18, 61);
+    for (let k = 0; k < 14; k++) blob(c, 5 + rnd() * 38, 13 + rnd() * 20, 2, 1.6, RP2.flor);
+  });
+  SPR.tree.palmeira = sprite(48, 80, c => {
+    const r = RP2.barkPalm;
+    // tronco fino e anelado, levemente curvado
+    for (let y = 22; y < 80; y++) {
+      const x = Math.round(22 + 3 * Math.pow((80 - y) / 58, 2));
+      R(c, x, y, 5, 1, r.base); P(c, x, y, r.l); R(c, x + 3, y, 2, 1, r.d);
+      if (y % 4 === 0) R(c, x, y, 5, 1, r.d);
+    }
+    R(c, 19, 77, 11, 3, r.base); P(c, 19, 77, r.l);
+    // folhas em leque a partir da coroa
+    const cx = 27, cy = 21, f = RP2.palm;
+    const fronds = [[-3.0, 17], [-2.5, 16], [-1.95, 15], [-1.25, 14], [-0.65, 16], [-0.15, 17]];
+    for (const [a, len] of fronds) leaf(c, cx, cy, a, len, 2.8, f, true);
+    // folhas que caem nas pontas
+    for (const [a, len, x0, y0] of [[2.6, 13, 13, 19], [0.6, 13, 41, 19], [2.9, 9, 11, 13], [0.25, 9, 43, 14]]) leaf(c, x0, y0, a, len, 2.2, f, true);
+    for (const [a, len] of [[2.75, 15], [0.4, 15]]) leaf(c, cx, cy + 1, a, len, 2.4, f, true);
+    blob(c, cx, cy, 3, 2.2, r, false);
+  });
+  SPR.tree.pau_brasil = sprite(48, 80, c => {
+    const r = RP2.barkPau;
+    for (let y = 40; y < 80; y++) { const off = Math.round(Math.sin((y - 40) / 8) * 1.5); R(c, 21 + off, y, 6, 1, r.base); P(c, 21 + off, y, r.l); R(c, 25 + off, y, 2, 1, r.d); }
+    R(c, 18, 77, 11, 3, r.base);
+    branch(c, 22, 46, 9, 36, r); branch(c, 25, 44, 39, 34, r); branch(c, 23, 42, 22, 22, r);
+    // copa em camadas de folhinhas
+    canopy(c, 24, 38, 22, 8, RP2.leafPau, 14, 81);
+    canopy(c, 24, 27, 19, 8, RP2.leafPau, 12, 82);
+    canopy(c, 24, 16, 13, 7, RP2.leafPau, 9, 83);
+    const rnd = makeRng(84);
+    for (let k = 0; k < 18; k++) { const x = 6 + rnd() * 36, y = 10 + rnd() * 34; const i = c.getImageData(x | 0, y | 0, 1, 1).data; if (i[3]) { P(c, x, y, RP.yellow.l); } }
   });
   SPR.tree.jabuticabeira = sprite(48, 80, c => {
     trunk(c, 19, 36, 79, 10, RP2.barkJabu);
@@ -87,18 +138,23 @@ function buildTrees() {
     sprite(16, 32, c => { E(c, 8, 28.5, 3.5, 1.6, RP.dirt.d); blob(c, 8, 27.5, 1.8, 1.3, RP.wood, false); }),
     sprite(16, 32, c => { R(c, 7, 24, 2, 6, RP.grass.d); leaf(c, 8, 25, -2.6, 4, 1.4, r); leaf(c, 8, 24, -0.5, 4, 1.4, r); }),
     sprite(16, 32, c => {
+      if (kind === 'palmeira') { R(c, 7, 22, 2, 8, RP2.barkPalm.base); for (const a of [-2.8, -2.1, -1.5, -0.9, -0.3]) leaf(c, 8, 22, a, 7, 1.6, r, true); return; }
       R(c, 7, 17, 2, 13, RP.bark.base); P(c, 7, 17, RP.bark.l);
-      if (kind === 'araucaria') { canopy(c, 8, 20, 6, 2.6, r, 3, 3); canopy(c, 8, 15, 5, 2.4, r, 3, 4); }
-      else { leaf(c, 8, 20, -2.5, 5, 1.8, r); leaf(c, 8, 19, -0.6, 5, 1.8, r); leaf(c, 8, 16, -1.6, 5, 1.8, r); leaf(c, 8, 24, -2.9, 4, 1.4, r); }
+      leaf(c, 8, 20, -2.5, 5, 1.8, r); leaf(c, 8, 19, -0.6, 5, 1.8, r); leaf(c, 8, 16, -1.6, 5, 1.8, r); leaf(c, 8, 24, -2.9, 4, 1.4, r);
     }),
     sprite(16, 32, c => {
+      if (kind === 'palmeira') {
+        for (let y = 14; y < 31; y++) { R(c, 7, y, 2, 1, RP2.barkPalm.base); if (y % 3 === 0) P(c, 7, y, RP2.barkPalm.d); }
+        for (const a of [-3.0, -2.4, -1.8, -1.3, -0.7, -0.15, 0.4, 2.7]) leaf(c, 8, 13, a, 8, 1.8, r, true); return;
+      }
       R(c, 7, 16, 2, 15, RP.bark.base); P(c, 7, 16, RP.bark.l); R(c, 8, 16, 1, 15, RP.bark.d);
-      if (kind === 'araucaria') { canopy(c, 8, 18, 7, 3, r, 4, 5); canopy(c, 8, 11, 6, 3, r, 4, 6); }
-      else canopy(c, 8, 12, 7, 7, r, 5, 7 + kind.length);
+      canopy(c, 8, 12, 7, 7, r, 5, 7 + kind.length);
     })
   ];
   SPR.treeYoung = {
-    ipe: young(RP.leaf, 'ipe'), jequitiba: young(RP.leaf, 'jequitiba'), araucaria: young(RP.pine, 'araucaria'),
+    ipe: young(RP.leaf, 'ipe'), ipe_roxo: young(RP.leaf, 'ipe_roxo'), jatoba: young(RP2.leafJatoba, 'jatoba'),
+    paineira: young(RP.leaf, 'paineira'), palmeira: young(RP2.palm, 'palmeira'), pau_brasil: young(RP2.leafPau, 'pau_brasil'),
+    pinheiro: young(RP2.leafJatoba, 'pinheiro'),
     jabuticabeira: young(RP2.leafDark, 'jabuticabeira'), cajueiro: young(RP2.leafCaju, 'cajueiro')
   };
 }
@@ -199,9 +255,12 @@ function sapling(r) {
 }
 function treeSeed(kind) {
   return sprite(16, 16, c => {
-    if (kind === 'pinhao') { for (const [x, y] of [[6, 9], [10, 8]]) blob(c, x, y, 1.9, 4, rp('#4f2a12', '#7a4020', '#9a5a32', '#c98a5a', '#e8b88a')); }
-    else if (kind === 'ipe') { leaf(c, 2, 8, 0, 12, 2.6, RP2.paper); blob(c, 8, 8, 2.2, 1.8, RP.wood, false); }
-    else { blob(c, 8, 9, 3.5, 4.5, RP.bark); R(c, 7, 4, 2, 2, RP.bark.dd); }
+    if (kind === 'ipe' || kind === 'ipe_roxo') { leaf(c, 2, 8, 0, 12, 2.6, RP2.paper); blob(c, 8, 8, 2.2, 1.8, kind === 'ipe' ? RP.wood : RP2.ipeRoxo, false); }
+    else if (kind === 'jatoba') { blob(c, 8, 8, 5.5, 3, RP2.barkPau); P(c, 5, 7, RP2.barkPau.ll); }
+    else if (kind === 'paineira') { blob(c, 8, 9, 4.5, 3.8, RP.petal); blob(c, 8, 10, 1.6, 1.4, RP.wood, false); }
+    else if (kind === 'pinheiro') { for (let k = 0; k < 4; k++) R(c, 6 - k / 2, 4 + k * 2, 4 + k, 2, k % 2 ? RP.wood.d : RP.wood.base); P(c, 7, 4, RP.wood.l); }
+    else if (kind === 'palmeira') { blob(c, 8, 9, 3.6, 4, RP2.barkPalm); P(c, 7, 6, RP2.barkPalm.dd); }
+    else { leaf(c, 3, 11, -0.6, 11, 2.2, RP2.barkPau); P(c, 7, 8, RP2.barkPau.dd); P(c, 9, 7, RP2.barkPau.dd); }
   });
 }
 function buildIcons() {
@@ -211,9 +270,7 @@ function buildIcons() {
   for (const k in pk) SPR.icon['sem_' + k] = seedPacket(ICON_ART[k], pk[k]);
   SPR.icon.muda_jabuticabeira = sapling(RP2.leafDark);
   SPR.icon.muda_cajueiro = sapling(RP2.leafCaju);
-  SPR.icon.pinhao = treeSeed('pinhao');
-  SPR.icon.sem_ipe = treeSeed('ipe');
-  SPR.icon.sem_jequitiba = treeSeed('jeq');
+  for (const k in WILD_TREES) SPR.icon[WILD_TREES[k].seed] = treeSeed(k);
 }
 
 // ---------- jogador 16x32: chapéu de palha, camisa xadrez, jeans ----------
@@ -300,4 +357,12 @@ function buildPlayer() {
 
 function buildAllSprites() {
   buildTerrain(); buildDebris(); buildHouse(); buildTrees(); buildCrops(); buildIcons(); buildPlayer();
+  // árvores de enfeite: usa os PNGs quando carregaram
+  SPR.tree.pinheiro = SPR.tree.pinheiro || SPR.tree.jatoba;
+  SPR.treeVar = {};
+  for (const kind in ARVORES_IMG) {
+    const v = ARVORES_IMG[kind].filter(Boolean);
+    if (v.length) { SPR.treeVar[kind] = v; SPR.tree[kind] = v[0]; }
+  }
+  for (const kind in MUDAS_IMG) MUDAS_IMG[kind].forEach((c, i) => { if (c && SPR.treeYoung[kind]) SPR.treeYoung[kind][i + 1] = c; });
 }
