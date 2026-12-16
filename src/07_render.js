@@ -96,6 +96,7 @@ function objSprite(o, tx, ty) {
     case 'boulder': return [SPR.boulder, X, Y];
     case 'tuft': { const im = SPR.tuftN[Math.min(4, o.n || 4)][o.v || 0]; return [im, X + 8 - (im.width >> 1), Y + 16 - im.height]; }
     case 'arbusto': { const im = o.stage >= 4 ? bushImg(0, 0, o.v) : SPR.bushStage ? SPR.bushStage[o.stage - 1] : SPR.bush; return [im, X + 8 - (im.width >> 1), Y + 16 - im.height]; }
+    case 'quebrada': { const im = SPR.quebrada || SPR.stump; return [im, X + 16 - (im.width >> 1), Y + 48 - im.height]; }
     case 'pot': return null;
     case 'poco': return [SPR.poco, X, Y + 32 - 48];
     case 'portao': { const im = portaoSprite(o, tx, ty); return o.d === 'v' ? [im, X - 16, Y - 32] : [im, X, Y - 16]; }
@@ -177,14 +178,14 @@ function render(dt) {
       if ((o.t === 'tuft' || o.t === 'flor') && SPR.capimAlto) { list.push(...matoItens(o, x, y, k)); continue; }
       if (o.t === 'portao' && SPR.cercaOk) { list.push(...portaoItens(o, x, y, k)); continue; }
       const sp = objSprite(o, x, y);
-      if (sp) list.push({ z: y * 16 + 15 + (o.t === 'tuft' ? -8 : 0) + (o.t === 'tocao' || o.t === 'tora' || o.t === 'pedrao' || o.t === 'poco' ? 16 : 0) + 0, img: sp[0], x: sp[1], y: sp[2], big: sp[3], k, o, tx: x, ty: y });
+      if (sp) list.push({ z: y * 16 + 15 + (o.t === 'tuft' ? -8 : 0) + (o.t === 'tocao' || o.t === 'tora' || o.t === 'pedrao' || o.t === 'poco' ? 16 : o.t === 'quebrada' ? 32 : 0) + 0, img: sp[0], x: sp[1], y: sp[2], big: sp[3], k, o, tx: x, ty: y });
     }
     const s = S.soil.get(k);
     if (s && s.crop) list.push({ z: y * 16 + 14, img: SPR.crop[s.crop.id][cropStage(s.crop.id, s.crop.days)], x: x * 16, y: y * 16 - 16, k });
   }
   for (const d of W.decor) {
     if (d.x < x0 - 2 || d.x > x1 + 2 || d.y < y0 || d.y > y1 + 4) continue;
-    if (d.bush) { const im = bushImg(d.x, d.y); list.push({ z: d.y * 16 + 15, img: im, x: d.x * 16 + 8 - (im.width >> 1), y: d.y * 16 + 18 - im.height }); }
+    if (d.bush) { const im = bushImg(d.x, d.y); list.push({ z: d.y * 16 + 15, img: im, x: d.x * 16 + 8 - (im.width >> 1), y: d.y * 16 + 18 - im.height, bush: true }); }
     else { const im = treeImg(d.kind, d.x, d.y); list.push({ z: d.y * 16 + 15, img: im, x: d.x * 16 + 8 - (im.width >> 1), y: d.y * 16 + 16 - im.height, big: true }); }
   }
   // taboas e gramíneas na beira da água
@@ -207,6 +208,7 @@ function render(dt) {
     else if (sh) { rot = Math.sin(animT * 40) * sh * (d.big ? 0.12 : 0.2); }
     let alpha = 1;
     if (d.big && d.z > P1.y && pr.x + pr.w > d.x + 6 && pr.x < d.x + d.img.width - 6 && pr.y < d.y + d.img.height - 22 && pr.y + pr.h > d.y + 4) alpha = 0.45;
+    if ((d.o && d.o.t === 'arbusto') || d.bush) sombraArbusto(ctx, d);
     if (d.big) { ctx.fillStyle = 'rgba(0,0,0,0.22)'; ctx.beginPath(); ctx.ellipse(d.x + d.img.width / 2, d.y + d.img.height - 2, 13, 3.5, 0, 0, Math.PI * 2); ctx.fill(); }
     ctx.globalAlpha = alpha;
     if (rot) {
@@ -237,14 +239,10 @@ function render(dt) {
   // partículas
   for (const e of W.effects) { ctx.fillStyle = e.c; ctx.fillRect(Math.round(e.x), Math.round(e.y), e.s, e.s); }
 
-  // noite e chuva
+  // pôr do sol, noite, nuvens e chuva (v12)
   ctx.setTransform(1, 0, 0, 1, 0, 0);
-  const night = nightLevel();
-  const rain = S.weather === 'chuva';
-  const dark = Math.max(night * 0.62, rain ? 0.2 : 0);
-  if (dark > 0) {
-    ctx.fillStyle = `rgba(14,20,58,${dark})`; ctx.fillRect(0, 0, canvas.width, canvas.height);
-  }
+  const clima = desenharClima(ctx, dt);
+  const night = clima.nt, rain = clima.cf > 0;
   if (night > 0.2) { // janelas acesas
     ctx.setTransform(sc, 0, 0, sc, -cx * sc, -cy * sc);
     ctx.globalAlpha = Math.min(1, night * 1.2);
@@ -255,7 +253,7 @@ function render(dt) {
     ctx.fillStyle = g; ctx.fillRect(gx - 90, gy - 90, 180, 180);
     ctx.globalAlpha = 1; ctx.setTransform(1, 0, 0, 1, 0, 0);
   }
-  if (rain) drawRain();
+  if (rain) { drawRain(clima.cf); desenharRaio(ctx, dt, clima.cf); }
   // textos flutuantes
   ctx.setTransform(sc, 0, 0, sc, -cx * sc, -cy * sc);
   for (const t of W.texts) {
@@ -269,18 +267,15 @@ function render(dt) {
   ctx.globalAlpha = 1;
 }
 
-function nightLevel() {
-  const t = S.time;
-  if (t < 17 * 60 + 30) return 0;
-  return clamp((t - (17 * 60 + 30)) / 150, 0, 1);
-}
 
-const rainDrops = Array.from({ length: 160 }, () => [Math.random(), Math.random(), .6 + Math.random() * .4]);
-function drawRain() {
+const rainDrops = Array.from({ length: 260 }, () => [Math.random(), Math.random(), .6 + Math.random() * .4]);
+function drawRain(forca = 1) {
   ctx.strokeStyle = 'rgba(190,215,255,0.55)'; ctx.lineWidth = Math.max(1, dpr);
   ctx.beginPath();
   const w = canvas.width, h = canvas.height, len = 14 * dpr;
-  for (const d of rainDrops) {
+  const n = Math.round(rainDrops.length * forca);
+  for (let i = 0; i < n; i++) {
+    const d = rainDrops[i];
     const y = ((d[1] + animT * 1.3 * d[2]) % 1) * (h + len) - len;
     const x = ((d[0] - animT * 0.25 * d[2]) % 1 + 1) % 1 * w;
     ctx.moveTo(x, y); ctx.lineTo(x - len * .35, y + len);

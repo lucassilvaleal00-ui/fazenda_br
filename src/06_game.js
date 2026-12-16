@@ -20,7 +20,7 @@ function livreParaNascer(x, y) {
   const o = S.objs.get(k);
   if (!tillable(x, y) || inHouse(x, y) || (o && o.t !== 'tuft' && o.t !== 'flor') || S.soil.has(k)) return false;
   if (x === HOUSE.doorX && Math.abs(y - HOUSE.doorY) <= 2) return false;
-  return !W.decor.some(d => d.x === x && d.y === y);
+  return W.decorSet ? !W.decorSet.has(k) : !W.decor.some(d => d.x === x && d.y === y);
 }
 function florestaCresce() {
   const novos = [];
@@ -78,7 +78,7 @@ function arvoreAdultaPerto(k) {
     if (!dx && !dy) continue;
     const o = S.objs.get(key(x + dx, y + dy));
     if (o && ((o.t === 'tree' && o.stage >= 4) || (o.t === 'ftree' && o.age >= 28))) return true;
-    if (W && W.decor && W.decor.some(d => !d.bush && d.x === x + dx && d.y === y + dy)) return true;
+    if (W && W.decorArv ? W.decorArv.has(key(x + dx, y + dy)) : W && W.decor && W.decor.some(d => !d.bush && d.x === x + dx && d.y === y + dy)) return true;
   }
   return false;
 }
@@ -89,7 +89,7 @@ function newGameState(name) {
   START_ITEMS.forEach(([id, n], i) => inv[i] = { id, n });
   return {
     v: 1, mapV: MAP_V, name: name || 'Fazenda Br', day: 1, year: 1, time: DAY_START, money: 500,
-    energy: MAX_ENERGY, water: MAX_WATER, weather: 'sol', tomorrow: 'sol',
+    energy: MAX_ENERGY, water: MAX_WATER, weather: 'sol', tomorrow: 'sol', mes: 0,
     inv, sel: 0, objs: m.objs, soil: new Map(),
     px: SPAWN.x, py: SPAWN.y, dir: 'down', stats: { colheitas: 0 }, autoTool: true
   };
@@ -121,8 +121,9 @@ function loadGame() {
     if (d.mapV === 3) { // v10: casa nova, poço ao lado dela, parte do capim vira flor
       ajustarV10(d.objs, d.soil, buildMap().get);
       if (d.py < (HOUSE.y + HOUSE.h) * 16 + 4 && d.px > HOUSE.x * 16 - 8 && d.px < (HOUSE.x + HOUSE.w) * 16 + 8) { d.px = SPAWN.x; d.py = SPAWN.y; }
-      d.mapV = MAP_V; d.novidadesV10 = true;
+      d.mapV = 4; d.novidadesV10 = true;
     }
+    if (d.mapV === 4) { quintalV12(d.objs, d.soil); d.mapV = MAP_V; d.novidadesV12 = true; } // v12: casa maior, sem cerca no quintal
     if (d.mapV !== MAP_V) { d.objs = buildMap().objs; d.soil = new Map(); d.px = SPAWN.x; d.py = SPAWN.y; d.mapV = MAP_V; d.mapaNovo = true; }
     return d;
   } catch (e) { return null; }
@@ -134,7 +135,7 @@ const P1 = { x: 0, y: 0, dir: 'down', frame: 0, walkT: 0, moving: false, anim: n
 function startWorld(state) {
   PATH = null; HOLD.on = false; HOLD.tile = null;
   const m = buildMap();
-  W = { ground: m.ground, get: m.get, decor: m.decor, beira: m.beira || [], effects: [], texts: [], falling: [], shakes: new Map(), vehicles: [] };
+  W = { ground: m.ground, get: m.get, decor: m.decor, decorSet: new Set(m.decor.map(d => d.x + ',' + d.y)), decorArv: new Set(m.decor.filter(d => !d.bush).map(d => d.x + ',' + d.y)), beira: m.beira || [], effects: [], texts: [], falling: [], shakes: new Map(), vehicles: [] };
   S = state;
   P1.x = S.px; P1.y = S.py; P1.dir = S.dir || 'down'; P1.anim = null;
 }
@@ -177,7 +178,7 @@ function objBlocks(o) {
   if (!o) return false;
   if (o.t === 'portao') return false; // portão abre sozinho quando o jogador chega perto
   if (o.t === 'parte') { const a = S.objs.get(key(o.ax, o.ay)); if (a && a.t === 'portao') return false; }
-  if (o.t === 'tuft' || o.t === 'flor') return false; // grama alta e flores: o jogador passa por dentro
+  if (o.t === 'tuft' || o.t === 'flor' || o.t === 'weed') return false; // grama alta, flores e a fibra pequena: o jogador passa por cima
   if (o.t === 'tree') return o.stage >= 2;
   if (o.t === 'arbusto') return o.stage >= 3;
   if (o.t === 'ftree') return o.age >= 7;
@@ -405,6 +406,7 @@ function interact(fromUse = false) {
   // porta de casa
   if (tx === HOUSE.doorX && ty === HOUSE.doorY) { UI.askSleep(); return; }
   if (o && o.t === 'sign') { UI.message(SIGNS[o.text]); return; }
+  if (o && o.t === 'quebrada') { UI.message('Camionete velha, quebrada.\nAinda não liga… um dia ela volta a funcionar.'); return; }
   if (o && o.t === 'poco') {
     const it = selItem();
     if (it && it.tool === 'can') { S.water = MAX_WATER; splash(tx * 16 + 16, ty * 16 + 20, 10); SFX.water(); UI.toast('Regador cheio!'); UI.refreshStatus(); return; }
@@ -487,6 +489,7 @@ function tickTime(dt) {
   while (minAcc >= 1) {
     minAcc--; S.time++;
     trafegoMinuto();
+    if (typeof chuvaMinuto === 'function') chuvaMinuto();
     if (typeof sementesMinuto === 'function') sementesMinuto();
     if (S.time % 10 === 0) UI.refreshStatus();
     if (S.time === 24 * 60) UI.toast('Já é meia-noite. Melhor ir dormir…');
@@ -517,7 +520,7 @@ function newDay() {
       s.dry = (s.dry || 0) + 1;
       if (!s.crop && s.dry > 2 && Math.random() < 0.5) { S.soil.delete(k); continue; }
     }
-    s.wet = rainToday;
+    s.wet = false; // a chuva molha a terra quando começa a cair
   }
   // árvores
   for (const [k, o] of S.objs) {
@@ -547,9 +550,11 @@ function newDay() {
     if (tillable(x, y) && !S.objs.has(k) && !S.soil.has(k) && !inHouse(x, y) && !(x > 52 && y < 18)) S.objs.set(k, { t: 'weed', v: (Math.random() * 3) | 0 });
   }
   S.day++;
-  if (S.day > 28) { S.day = 1; S.year++; }
+  if (S.day > 28) { S.day = 1; S.mes = (S.mes || 0) + 1; if (S.mes > 3) { S.mes = 0; S.year++; } } // ano de 4 meses: 2 de primavera e 2 de verão
   S.weather = S.tomorrow;
   S.tomorrow = Math.random() < 0.2 ? 'chuva' : 'sol';
+  // dia de chuva: o céu fecha aos poucos e a chuva começa entre 8h e 15h
+  S.chuvaIni = S.weather === 'chuva' ? 8 * 60 + ((Math.random() * 7 * 60) | 0) : null; S.choveu = false;
   S.time = DAY_START; minAcc = 0;
 }
 
@@ -755,7 +760,7 @@ function smartAct(tx, ty, repeat = false) {
   const k = key(tx, ty), s = S.soil.get(k), o = S.objs.get(k);
   let it = selItem();
   const ready = s && s.crop && s.crop.days >= CROPS[s.crop.id].total;
-  const special = (tx === HOUSE.doorX && ty === HOUSE.doorY) || (o && (o.t === 'sign' || (o.t === 'ftree' && o.fruit > 0) || (o.t === 'tree' && o.stage === 4 && o.kind === 'palmeira' && o.cocos > 0)));
+  const special = (tx === HOUSE.doorX && ty === HOUSE.doorY) || (o && (o.t === 'sign' || (o.t === 'ftree' && o.fruit > 0) || (o.t === 'tree' && o.stage === 4 && o.kind === 'palmeira' && o.cocos > 0) || o.t === 'quebrada' || (o.t === 'parte' && S.objs.get(key(o.ax, o.ay)) && S.objs.get(key(o.ax, o.ay)).t === 'quebrada')));
   if (!repeat && (ready || special)) { interact(); HOLD.on = false; return; }
   // árvore adulta: com ferramenta na mão, troca para o machado e corta; sem ferramenta, sacode
   if (!repeat && o && o.t === 'tree' && o.stage === 4 && !(it && it.cat === 'ferramenta' && S.autoTool) && !(it && it.tool === 'axe')) { interact(); return; }

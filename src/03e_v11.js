@@ -2,7 +2,7 @@
 // sementes que caem das árvores, coqueiro com cocos, bordas arredondadas na grama e na água,
 // plantas dentro da água, marcas de pneu, manchas na grama e árvores balançando com o vento.
 
-const COCO_POS = [[21, 51], [22, 48], [25, 46]]; // topo do tronco em cada desenho de coqueiro (48x80)
+const COCO_POS = [[26, 61], [27, 55], [30, 54]]; // topo do tronco em cada desenho de coqueiro (48x80)
 
 function aplicarV11() {
   // coco: no pé, no chão (semente) e na mochila
@@ -16,7 +16,7 @@ function aplicarV11() {
     SPR.treeYoung.palmeira[0] = sprite(16, 32, c => { E(c, 8, 29, 4.5, 1.6, RP.dirt.d); blob(c, 8, 26.5, 3.4, 3, rc, false); P(c, 7, 25, rc.ll); R(c, 8, 22, 1, 2, '#5a8a2a'); });
     // coqueiro médio: o próprio coqueiro em tamanho menor
     const pal = SPR.treeVar && SPR.treeVar.palmeira && SPR.treeVar.palmeira[0];
-    if (pal) { const [c, x] = makeCanvas(30, 50); x.imageSmoothingEnabled = false; x.drawImage(pal, 0, 0, 48, 80, 0, 0, 30, 50); SPR.treeYoung.palmeira[3] = c; }
+    if (pal) { const [c, x] = makeCanvas(30, 50); x.imageSmoothingEnabled = false; x.drawImage(pal, 0, 0, pal.width, pal.height, 0, 0, 30, 50); SPR.treeYoung.palmeira[3] = c; }
   }
 }
 
@@ -197,7 +197,8 @@ function manchasChao(g) {
   const im = nx.createImageData(MW, MH), d = im.data;
   for (let y = 0; y < MH; y++) for (let x = 0; x < MW; x++) {
     const n = smoothNoise(x, y, 4, 91) * 0.65 + smoothNoise(x, y, 11, 93) * 0.35;
-    const v = 128 + Math.round((n - 0.5) * 70), i = (y * MW + x) * 4;
+    // só na grama: a terra fica com a cor uniforme
+    const v = ehGrama(W.get(x, y)) ? 128 + Math.round((n - 0.5) * 70) : 128, i = (y * MW + x) * 4;
     d[i] = d[i + 1] = d[i + 2] = v; d[i + 3] = 255;
   }
   nx.putImageData(im, 0, 0);

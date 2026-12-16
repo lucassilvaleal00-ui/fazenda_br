@@ -64,7 +64,7 @@ function mascaraGrama(m, v) {
   return (_bordaGrama[kk] = c);
 }
 function ehGrama(g) { return g === G.GRASS || g === G.YARD || g === G.FOREST || g === G.COBBLE || g === G.PLAT; }
-function texDoTipo(g) { return g === G.ROAD || g === G.BRIDGE || g === G.PATH ? 'areia' : 'terra'; }
+function texDoTipo(g) { return g === G.ROAD || g === G.BRIDGE ? 'areia' : 'terra'; } // v12: a estradinha usa a mesma terra da fazenda; areia só na estrada
 function pintarTex(g, nome, x, y) { g.fillStyle = padrao(g, nome); g.fillRect(x * 16, y * 16, 16, 16); }
 
 function drawGroundV9(g, tmp, tx, x, y) {

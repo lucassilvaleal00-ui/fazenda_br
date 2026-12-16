@@ -3,7 +3,7 @@
 // estrada principal à direita (vai do norte ao sul), rio grande embaixo com ponte de madeira,
 // lago à esquerda e mata fechando as bordas.
 const MW = 160, MH = 124;
-const MAP_V = 4; // v10: casa maior, poço mudou de lugar, flores e grama alta
+const MAP_V = 5; // v12: casa maior sem cerca, árvores no quintal, camionete quebrada
 const MAP_V_BASE = 2; // v9 só mexe nas cercas, portões, poço e vasos: o mapa da v8 é ajustado sem apagar nada
 const POCO = { x: 119, y: 8 };          // poço ao lado da casa (2x2)
 const FARM_GATE = { x: 143, y: 13 };    // portão da fazenda na estrada (2 quadrados em pé)
@@ -13,7 +13,7 @@ const BLOCK_GROUND = new Set([G.WATER, G.CLIFF, G.PLAT, G.FOREST]);
 
 const ROAD = { x0: 144, x1: 149 };          // estrada principal (6 quadrados de largura)
 const RIVER = { y0: 104, y1: 110 };         // rio grande
-const HOUSE = { x: 123, y: 4, w: 10, h: 7, doorX: 130, doorY: 10 }; // v10: casa nova (10x7, varanda e escada na frente da porta)
+const HOUSE = { x: 121, y: 2, w: 13, h: 9, doorX: 130, doorY: 10 }; // v12: casa 1,3x maior (13x9), porta no mesmo lugar
 const MILK = { x: 136, y: 9 };              // suporte de galões (2 quadrados de largura)
 const LANE_Y = 13;                          // estradinha na frente da casa (y 13 e 14)
 
@@ -48,6 +48,7 @@ function buildMap() {
   for (let y = 0; y < MH; y++) for (let x = ROAD.x0; x <= ROAD.x1; x++) set(x, y, get(x, y) === G.WATER ? G.BRIDGE : G.ROAD);
   // quintal da casa e estradinha da frente
   for (let y = 3; y < LANE_Y; y++) for (let x = 118; x < ROAD.x0 - 3; x++) set(x, y, G.YARD);
+  for (let y = HOUSE.y; y < 3; y++) for (let x = HOUSE.x; x < HOUSE.x + HOUSE.w; x++) set(x, y, G.YARD);
   for (let y = HOUSE.doorY + 1; y < LANE_Y; y++) set(HOUSE.doorX, y, G.COBBLE);
   for (let x = 112; x < ROAD.x0; x++) { set(x, LANE_Y, G.PATH); set(x, LANE_Y + 1, G.PATH); }
   // lago à esquerda, no alto
@@ -76,12 +77,16 @@ function buildMap() {
 
   // cercas, portões, poço, suporte de leite e placa (v9)
   cercasEPoco(objs, get);
+  quintalV12(objs, null);
   objs.set(k(MILK.x, MILK.y), { t: 'leite', n: 0 }); objs.set(k(MILK.x + 1, MILK.y), { t: 'parte', ax: MILK.x, ay: MILK.y });
 
   // mata das bordas
+  const ocup = new Set();
   for (let y = 0; y < MH; y++) for (let x = 0; x < MW; x++) {
     if (get(x, y) !== G.FOREST) continue;
-    if (rnd() < 0.42 && !decor.some(d => Math.abs(d.x - x) < 2 && Math.abs(d.y - y) < 2)) decor.push({ x, y, kind: pick(ARV), bush: rnd() < 0.3 });
+    // v12: mata bem fechada, árvore quase colada em árvore
+    if (x >= HOUSE.x - 1 && x <= HOUSE.x + HOUSE.w && y >= HOUSE.y - 1 && y < HOUSE.y + HOUSE.h) continue;
+    if (rnd() < 0.85 && !ocup.has((x - 1) + ',' + y) && !ocup.has(x + ',' + (y - 1))) { decor.push({ x, y, kind: pick(ARV), bush: rnd() < 0.22 }); ocup.add(x + ',' + y); }
   }
 
   // a fazenda toda tomada pela natureza, como no começo do Stardew

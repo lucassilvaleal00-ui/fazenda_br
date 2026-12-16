@@ -81,6 +81,7 @@ const UI = {
     $('m-continue').addEventListener('click', () => UI.closeMenu());
     $('m-zin').addEventListener('click', () => { setZoom(-1); SFX.ui(); });
     $('m-zout').addEventListener('click', () => { setZoom(1); SFX.ui(); });
+    $('clock').addEventListener('click', () => { SFX.ui(); abrirCalendario(); });
     $('z-in').addEventListener('click', () => { setZoom(-1); SFX.ui(); });
     $('z-out').addEventListener('click', () => { setZoom(1); SFX.ui(); });
     this.refreshZoom();
@@ -108,7 +109,7 @@ const UI = {
   refreshStatus() {
     const wd = DAYS_PT[(S.day - 1) % 7];
     $('c-day').textContent = `${wd} ${S.day}`;
-    $('c-season').textContent = S.year > 1 ? `Primavera · Ano ${S.year}` : 'Primavera';
+    $('c-season').textContent = MESES[S.mes || 0] + (S.year > 1 ? ` · Ano ${S.year}` : '');
     $('ico-sun').src = iconURL(S.weather === 'chuva' ? '_chuva' : '_sol');
     const t = Math.floor(S.time / 10) * 10, h = Math.floor(t / 60) % 24, m = t % 60;
     $('c-time').textContent = `${h}:${String(m).padStart(2, '0')}`;
@@ -145,8 +146,8 @@ const UI = {
   morning(passedOut, lost, ok) {
     this.refreshStatus(); this.refreshHotbar();
     const wd = DAYS_PT[(S.day - 1) % 7];
-    let msg = `<div class="big">${wd} ${S.day} · Primavera${S.year > 1 ? ' · Ano ' + S.year : ''}</div>`;
-    msg += S.weather === 'chuva' ? 'Está chovendo: a plantação já amanheceu regada.' : 'Dia de sol na Fazenda Br.';
+    let msg = `<div class="big">${wd} ${S.day} · ${MESES[S.mes || 0]}${S.year > 1 ? ' · Ano ' + S.year : ''}</div>`;
+    msg += S.weather === 'chuva' ? 'O céu está fechando: hoje vai chover e a chuva rega a plantação.' : 'Dia de sol na Fazenda Br. Lembre de regar a plantação.';
     if (passedOut) msg += `<br><br>Você desmaiou de cansaço às 2h e foi levado para casa.${lost ? `<br>Perdeu ${lost} g.` : ''}`;
     msg += `<br><small>${ok ? 'Jogo salvo.' : 'Não foi possível salvar neste navegador.'}</small>`;
     this.dialog(msg, [['Bom dia!']]);
@@ -352,6 +353,7 @@ function startPlaying(state) {
   document.body.classList.add('playing');
   UI.refreshHotbar(); UI.refreshStatus();
   if (state.cercasNovas) { state.cercasNovas = false; setTimeout(() => UI.toast('Novidades: cercas novas, portões que abrem sozinhos e um poço ao lado da casa.'), 600); }
+  if (state.novidadesV12) { state.novidadesV12 = false; setTimeout(() => UI.toast('Novidades: casa maior, quintal com árvores, chuva com relâmpago e calendário (toque no painel do clima).'), 900); }
   if (state.novidadesV10) { state.novidadesV10 = false; setTimeout(() => UI.dialog('<div class="big">Novidades na fazenda!</div>Casa nova, grama alta e flores que você atravessa, seis espécies de árvore (Braúna, Angico, Craibeira, Jurema, Mogno-brasileiro e Seringueira), cada uma com a sua semente. As árvores antigas viraram as novas espécies e o poço foi para o lado da casa.', [['Vamos lá!']]), 700); }
   if (state.mapaNovo) { state.mapaNovo = false; UI.dialog('<div class="big">Fazenda nova!</div>O mapa da fazenda foi redesenhado e ficou muito maior: casa perto da estrada, suporte de leite, lago, rio grande e mata em volta. Sua mochila, o dinheiro e o dia continuam os mesmos; a terra arada e as plantações do mapa antigo ficaram para trás.', [['Vamos lá!']]); }
   if (state.day === 1 && state.time === DAY_START && !state.seenHelp) {
