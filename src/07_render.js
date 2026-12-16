@@ -1,9 +1,15 @@
 // ===== Fazenda Br — desenho na tela =====
 let canvas, ctx, zoom = 3, dpr = 1, viewW = 0, viewH = 0;
-const ZOOM_TILES = [8, 10, 12, 15];
-let zoomLevel = 1;
-try { const z = parseInt(localStorage.getItem('fazendabr_zoom')); if (z >= 0 && z < ZOOM_TILES.length) zoomLevel = z; } catch (e) { }
-function setZoom(d) { zoomLevel = clamp(zoomLevel + d, 0, ZOOM_TILES.length - 1); try { localStorage.setItem('fazendabr_zoom', zoomLevel); } catch (e) { } resize(); }
+// zoom: quantos quadrados cabem no lado menor da tela (de 5 = bem perto até 22 = bem longe)
+const ZOOM_TILES = [5, 6, 8, 10, 12, 15, 18, 22];
+let zoomLevel = 3;
+try { const z = parseInt(localStorage.getItem('fazendabr_zoom2')); if (z >= 0 && z < ZOOM_TILES.length) zoomLevel = z; } catch (e) { }
+function setZoomAbs(i) {
+  i = clamp(i, 0, ZOOM_TILES.length - 1); if (i === zoomLevel) return;
+  zoomLevel = i; try { localStorage.setItem('fazendabr_zoom2', zoomLevel); } catch (e) { } resize();
+  if (typeof UI !== 'undefined' && UI.refreshZoom) UI.refreshZoom();
+}
+function setZoom(d) { setZoomAbs(zoomLevel + d); }
 const cam = { x: 0, y: 0 };
 let groundCanvas = null, animT = 0;
 
@@ -48,6 +54,11 @@ function groundSprite(x, y) {
 }
 function buildGroundCanvas() {
   const [c, g] = makeCanvas(MW * 16, MH * 16);
+  if (SPR.tex) { // v9: chão das imagens do usuário
+    const [tmp, tx] = makeCanvas(16, 16);
+    for (let y = 0; y < MH; y++) for (let x = 0; x < MW; x++) drawGroundV9(g, tmp, tx, x, y);
+    groundCanvas = c; return;
+  }
   for (let y = 0; y < MH; y++) for (let x = 0; x < MW; x++) {
     const s = groundSprite(x, y);
     if (s) g.drawImage(s, x * 16, y * 16);
@@ -75,19 +86,21 @@ function objSprite(o, tx, ty) {
   switch (o.t) {
     case 'weed': return [SPR.weed[(o.v || 0) % SPR.weed.length], X, Y];
     case 'stone': return [SPR.stone[(o.v || 0) % SPR.stone.length], X, Y];
-    case 'twig': return [SPR.twig, X, Y];
+    case 'twig': return [SPR.twigVar ? SPR.twigVar[hashTile(tx, ty) % SPR.twigVar.length] : SPR.twig, X, Y];
     case 'stump': case 'treestump': return [stumpImg(o, X / 16, Y / 16), X, Y];
     case 'boulder': return [SPR.boulder, X, Y];
     case 'tuft': { const im = SPR.tuftN[Math.min(4, o.n || 4)][o.v || 0]; return [im, X + 8 - (im.width >> 1), Y + 16 - im.height]; }
     case 'arbusto': { const im = o.stage >= 4 ? bushImg(0, 0, o.v) : SPR.bushStage ? SPR.bushStage[o.stage - 1] : SPR.bush; return [im, X + 8 - (im.width >> 1), Y + 16 - im.height]; }
-    case 'pot': return [SPR.pot, X, Y];
+    case 'pot': return null;
+    case 'poco': return [SPR.poco, X, Y + 32 - 48];
+    case 'portao': { const im = portaoSprite(o, tx, ty); return o.d === 'v' ? [im, X - 16, Y - 32] : [im, X, Y - 16]; }
     case 'parte': return null;
     case 'tocao': return [SPR.tocao || SPR.stump, X, Y];
     case 'tora': return [SPR.tora || SPR.stump, X, Y];
     case 'pedrao': return [SPR.pedrao ? SPR.pedrao[(o.v || 0) % SPR.pedrao.length] : SPR.boulder, X, Y];
     case 'leite': return [SPR.suporteN[Math.min(6, o.n || 0)], X, Y + 16 - 24];
     case 'sign': return [SPR.sign, X, Y - 16];
-    case 'fence': return [o.d === 'h' ? SPR.fenceH : o.d === 'v' ? SPR.fenceV : SPR.fencePost, X, Y - 16];
+    case 'fence': return [cercaSprite(o, tx, ty), X, Y - 16];
     case 'tree': return o.stage >= 4 ? [treeImg(o.kind, X / 16, Y / 16), X - 16, Y + 16 - 80, true] : [SPR.treeYoung[o.kind][o.stage], X, Y - 16];
     case 'ftree': {
       if (o.age >= 28) return [SPR.tree[o.kind], X - 16, Y + 16 - 80, true];
@@ -119,7 +132,11 @@ function render(dt) {
   ctx.drawImage(groundCanvas, x0 * 16, y0 * 16, (x1 - x0 + 1) * 16, (y1 - y0 + 1) * 16, x0 * 16, y0 * 16, (x1 - x0 + 1) * 16, (y1 - y0 + 1) * 16);
   const wf = Math.floor(animT * 2.2) % 4;
   for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
-    if (W.get(x, y) === G.WATER) ctx.drawImage(SPR.water[(wf + ((x + y) & 1)) % 4][waterMask(x, y)], x * 16, y * 16);
+    if (W.get(x, y) === G.WATER) {
+      const wm = waterMask(x, y);
+      ctx.drawImage(SPR.water[(wf + ((x + y) & 1)) % 4][wm], x * 16, y * 16);
+      if (!wm && SPR.vitoria && SPR.vitoria.length && hash2(x, y, 21) < 0.05) { const im = SPR.vitoria[(hash2(x, y, 22) * SPR.vitoria.length) | 0]; ctx.drawImage(im, x * 16 + 2 + ((hash2(x, y, 23) * 6) | 0), y * 16 + 2 + ((hash2(x, y, 24) * 6) | 0)); }
+    }
     const s = S.soil.get(key(x, y));
     if (s) ctx.drawImage(SPR.tilled[s.wet ? 'wet' : 'dry'][soilMask(x, y)], x * 16, y * 16);
   }
@@ -152,7 +169,7 @@ function render(dt) {
     const o = S.objs.get(k);
     if (o) {
       const sp = objSprite(o, x, y);
-      if (sp) list.push({ z: y * 16 + 15 + (o.t === 'tuft' ? -8 : 0) + (o.t === 'tocao' || o.t === 'tora' || o.t === 'pedrao' ? 16 : 0), img: sp[0], x: sp[1], y: sp[2], big: sp[3], k, o, tx: x, ty: y });
+      if (sp) list.push({ z: y * 16 + 15 + (o.t === 'tuft' ? -8 : 0) + (o.t === 'tocao' || o.t === 'tora' || o.t === 'pedrao' || o.t === 'poco' ? 16 : 0) + (o.t === 'portao' && o.d === 'v' ? 16 : 0), img: sp[0], x: sp[1], y: sp[2], big: sp[3], k, o, tx: x, ty: y });
     }
     const s = S.soil.get(k);
     if (s && s.crop) list.push({ z: y * 16 + 14, img: SPR.crop[s.crop.id][cropStage(s.crop.id, s.crop.days)], x: x * 16, y: y * 16 - 16, k });
@@ -191,6 +208,8 @@ function render(dt) {
     ctx.translate(f.x * 16 + 8, f.y * 16 + 14); ctx.rotate(f.dir * p * p * 1.5);
     ctx.drawImage(f.ftree ? SPR.tree[f.kind] : treeImg(f.kind, f.x, f.y), -24, -76); ctx.restore();
   }
+  // poeira levantada pelos pneus
+  for (const p of W.poeira || []) { const a = 0.5 * (1 - p.t / p.life); ctx.fillStyle = `rgba(232,208,160,${a})`; ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2); ctx.fill(); }
   // partículas
   for (const e of W.effects) { ctx.fillStyle = e.c; ctx.fillRect(Math.round(e.x), Math.round(e.y), e.s, e.s); }
 

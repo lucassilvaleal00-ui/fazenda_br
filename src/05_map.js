@@ -3,7 +3,11 @@
 // estrada principal à direita (vai do norte ao sul), rio grande embaixo com ponte de madeira,
 // lago à esquerda e mata fechando as bordas.
 const MW = 160, MH = 124;
-const MAP_V = 2;
+const MAP_V = 3;
+const MAP_V_BASE = 2; // v9 só mexe nas cercas, portões, poço e vasos: o mapa da v8 é ajustado sem apagar nada
+const POCO = { x: 124, y: 9 };          // poço ao lado da casa (2x2)
+const FARM_GATE = { x: 143, y: 13 };    // portão da fazenda na estrada (2 quadrados em pé)
+const YARD_GATE = { x: 130, y: 12 };    // portão de ferro do quintal (2 quadrados)
 const G = { DIRT: 0, GRASS: 1, PATH: 2, WATER: 3, CLIFF: 4, PLAT: 5, FOREST: 6, YARD: 7, COBBLE: 8, ROAD: 9, BRIDGE: 10 };
 const BLOCK_GROUND = new Set([G.WATER, G.CLIFF, G.PLAT, G.FOREST]);
 
@@ -69,13 +73,9 @@ function buildMap() {
   const pick = (list) => { let t = rnd() * list.reduce((a, b) => a + b[1], 0); for (const [k2, w] of list) { if ((t -= w) < 0) return k2; } return list[0][0]; };
   const ARV = [['jatoba', 4], ['pau_brasil', 3], ['paineira', 1.5], ['ipe', 1.5], ['ipe_roxo', 1.5], ['palmeira', 1]];
 
-  // cerca do quintal, vasos, suporte de leite e placas
-  for (let x = 118; x < ROAD.x0 - 3; x++) if (x < HOUSE.doorX - 1 || x > HOUSE.doorX + 1) objs.set(k(x, LANE_Y - 1), { t: 'fence', d: 'h' });
-  for (let y = 3; y < LANE_Y - 1; y++) objs.set(k(117, y), { t: 'fence', d: 'v' });
-  objs.set(k(117, LANE_Y - 1), { t: 'fence', d: 'p' });
-  objs.set(k(HOUSE.x - 1, HOUSE.doorY), { t: 'pot' }); objs.set(k(HOUSE.x + HOUSE.w, HOUSE.doorY), { t: 'pot' });
+  // cercas, portões, poço, suporte de leite e placa (v9)
+  cercasEPoco(objs, get);
   objs.set(k(MILK.x, MILK.y), { t: 'leite', n: 0 }); objs.set(k(MILK.x + 1, MILK.y), { t: 'parte', ax: MILK.x, ay: MILK.y });
-  objs.set(k(ROAD.x0 - 2, LANE_Y - 1), { t: 'sign', text: 'estrada' });
 
   // mata das bordas
   for (let y = 0; y < MH; y++) for (let x = 0; x < MW; x++) {
@@ -122,4 +122,32 @@ function buildMap() {
   }
   decor.sort((a, b) => a.y - b.y);
   return { ground, objs, decor, get };
+}
+
+// v9: cerca de ferro no quintal com portão, cerca de madeira ao longo da estrada com portão na entrada,
+// poço ao lado da casa e nada de vasos. Serve para mapa novo e para ajustar o mapa salvo da v8.
+function cercasEPoco(objs, get) {
+  const k = (x, y) => x + ',' + y;
+  // limpa o que havia nesses lugares
+  for (const [kk, o] of [...objs]) if (o.t === 'pot' || o.t === 'fence' || o.t === 'portao' || o.t === 'poco' || o.t === 'sign' || (o.t === 'parte' && (o.ax === POCO.x && o.ay === POCO.y || o.ax === FARM_GATE.x && o.ay === FARM_GATE.y || o.ax === YARD_GATE.x && o.ay === YARD_GATE.y))) objs.delete(kk);
+  const por = (x, y, o) => { const kk = k(x, y), a = objs.get(kk); if (a && a.t === 'parte') { const b = objs.get(k(a.ax, a.ay)); if (b && b.t !== 'leite') { for (const [dx, dy] of [[0, 0], [1, 0], [0, 1], [1, 1]]) objs.delete(k(a.ax + dx, a.ay + dy)); } } else if (a && a.t !== 'leite') objs.delete(kk); objs.set(kk, o); };
+  // quintal: frente (y 12) de x 118 até a cerca da estrada, lado esquerdo (x 117)
+  const yq = LANE_Y - 1;
+  for (let x = 118; x < ROAD.x0 - 1; x++) if (x !== YARD_GATE.x && x !== YARD_GATE.x + 1) por(x, yq, { t: 'fence', d: 'h', m: 'ferro' });
+  por(YARD_GATE.x, yq, { t: 'portao', d: 'h', m: 'ferro' }); por(YARD_GATE.x + 1, yq, { t: 'parte', ax: YARD_GATE.x, ay: yq });
+  for (let y = 3; y < yq; y++) por(117, y, { t: 'fence', d: 'v', m: 'ferro' });
+  por(117, yq, { t: 'fence', d: 'p', m: 'ferro' });
+  // estrada: cerca de madeira do alto até o rio, com portão na estradinha
+  const xc = ROAD.x0 - 1;
+  for (let y = 0; y < MH; y++) {
+    const g = get(xc, y); if (g === G.WATER || g === G.BRIDGE) break;
+    if (y === FARM_GATE.y) { por(xc, y, { t: 'portao', d: 'v', m: 'madeira' }); continue; }
+    if (y === FARM_GATE.y + 1) { por(xc, y, { t: 'parte', ax: xc, ay: FARM_GATE.y }); continue; }
+    por(xc, y, { t: 'fence', d: y === yq ? 'p' : 'v', m: 'madeira' });
+  }
+  // poço ao lado da casa
+  por(POCO.x, POCO.y, { t: 'poco' });
+  for (const [dx, dy] of [[1, 0], [0, 1], [1, 1]]) por(POCO.x + dx, POCO.y + dy, { t: 'parte', ax: POCO.x, ay: POCO.y });
+  // placa da estrada, do lado de dentro do portão
+  por(ROAD.x0 - 3, LANE_Y + 2, { t: 'sign', text: 'estrada' });
 }

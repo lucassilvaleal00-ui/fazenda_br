@@ -98,6 +98,11 @@ function loadGame() {
     for (const o of d.objs.values()) if (o.t === 'tree' && OLD_TREES[o.kind]) o.kind = OLD_TREES[o.kind];
     for (const sl of d.inv) if (sl && OLD_ITEMS[sl.id]) sl.id = OLD_ITEMS[sl.id];
     // mapa novo (v8): a fazenda foi redesenhada; o jogo salvo mantém mochila, dinheiro e dia, com o mapa novo
+    if (d.mapV === MAP_V_BASE) { // v9: troca cercas e vasos, põe portões e poço sem mexer no resto da fazenda
+      cercasEPoco(d.objs, buildMap().get);
+      for (const [k, o] of d.objs) if (['fence', 'portao', 'poco', 'parte', 'sign'].includes(o.t)) d.soil.delete(k);
+      d.mapV = MAP_V; d.cercasNovas = true;
+    }
     if (d.mapV !== MAP_V) { d.objs = buildMap().objs; d.soil = new Map(); d.px = SPAWN.x; d.py = SPAWN.y; d.mapV = MAP_V; d.mapaNovo = true; }
     return d;
   } catch (e) { return null; }
@@ -150,6 +155,8 @@ function anchorOf(tx, ty) {
 }
 function objBlocks(o) {
   if (!o) return false;
+  if (o.t === 'portao') return false; // portão abre sozinho quando o jogador chega perto
+  if (o.t === 'parte') { const a = S.objs.get(key(o.ax, o.ay)); if (a && a.t === 'portao') return false; }
   if (o.t === 'tuft') return false;
   if (o.t === 'tree') return o.stage >= 2;
   if (o.t === 'arbusto') return o.stage >= 3;
@@ -220,7 +227,7 @@ function toolUseful(tool, tx, ty) {
   if (o && o.t === 'tree' && o.stage <= 1) return true;
   switch (tool) {
     case 'hoe': return !s && tillable(tx, ty) && !inHouse(tx, ty) && (!o || o.t === 'tuft');
-    case 'can': return W.get(tx, ty) === G.WATER || (s && !s.wet && S.water > 0);
+    case 'can': return W.get(tx, ty) === G.WATER || (o && o.t === 'poco') || (s && !s.wet && S.water > 0);
     case 'axe': return !!o && ['twig', 'stump', 'treestump', 'tree', 'ftree', 'arbusto', 'tocao', 'tora'].includes(o.t);
     case 'pick': return (!!o && (o.t === 'stone' || o.t === 'boulder' || o.t === 'pedrao')) || (s && !s.crop);
     case 'scythe': return !!o && (o.t === 'weed' || o.t === 'tuft' || (o.t === 'arbusto' && o.stage <= 2));
@@ -268,8 +275,8 @@ function applyTool(tool, tx, ty) {
       return;
     }
     case 'can': {
-      if (W.get(tx, ty) === G.WATER) { S.water = MAX_WATER; splash(cx, cy, 10); SFX.water(); UI.toast('Regador cheio!'); UI.refreshStatus(); return; }
-      if (S.water <= 0) { UI.toast('O regador está vazio. Encha na água do lago.'); SFX.thud(); return; }
+      if (W.get(tx, ty) === G.WATER || (o && o.t === 'poco')) { S.water = MAX_WATER; splash(cx, cy, 10); SFX.water(); UI.toast('Regador cheio!'); UI.refreshStatus(); return; }
+      if (S.water <= 0) { UI.toast('O regador está vazio. Encha no poço ou na água do lago.'); SFX.thud(); return; }
       S.water--; splash(cx, cy, 6); SFX.water();
       if (soil) soil.wet = true;
       UI.refreshStatus();
@@ -369,6 +376,11 @@ function interact(fromUse = false) {
   // porta de casa
   if (tx === HOUSE.doorX && ty === HOUSE.doorY) { UI.askSleep(); return; }
   if (o && o.t === 'sign') { UI.message(SIGNS[o.text]); return; }
+  if (o && o.t === 'poco') {
+    const it = selItem();
+    if (it && it.tool === 'can') { S.water = MAX_WATER; splash(tx * 16 + 16, ty * 16 + 20, 10); SFX.water(); UI.toast('Regador cheio!'); UI.refreshStatus(); return; }
+    UI.message('Poço da fazenda.\nSegure o regador e toque aqui para encher.'); return;
+  }
   if (o && o.t === 'ftree' && o.fruit > 0) {
     if (!canAdd(FRUIT_TREES[o.kind].fruit, o.fruit)) { UI.toast('A mochila está cheia!'); return; }
     gain(FRUIT_TREES[o.kind].fruit, o.fruit, tx, ty); o.fruit = 0; W.shakes.set(k, 0.4); SFX.harvest(); return;
@@ -509,15 +521,23 @@ function splash(x, y, n) {
 function floatText(text, x, y, icon) { W.texts.push({ text, x, y, t: 0, icon }); }
 
 // ---------- estrada: carros, caminhonetes e o caminhão do leite ----------
+// mão de direção: quem desce vai pela metade de cá (oeste), quem sobe pela de lá (leste)
 function novoVeiculo(desce, img, leite) {
-  const laneX = desce ? (ROAD.x0 + 1) * 16 + 4 : (ROAD.x1 - 2) * 16 + 12;
-  W.vehicles.push({ x: laneX - 8, y: desce ? -48 : MH * 16 + 8, vy: desce ? 95 : -95, img, leite, parou: 0 });
+  const centro = desce ? (ROAD.x0 + 1.5) * 16 : (ROAD.x1 - 1.5) * 16;
+  W.vehicles.push({ x: Math.round(centro - img.width / 2), y: desce ? -img.height - 8 : MH * 16 + 8, vy: desce ? 95 : -95, img, leite, parou: 0, desce });
+}
+function sortearVeiculo() {
+  const L = SPR.trafego;
+  if (!L) { const i = (Math.random() * SPR.cars.length) | 0; return [SPR.cars[i], SPR.carsUp[i]]; }
+  let t = Math.random() * L.reduce((a, v) => a + v.peso, 0);
+  for (const v of L) { if ((t -= v.peso) < 0) return [v.img, v.up]; }
+  return [L[0].img, L[0].up];
 }
 function trafegoMinuto() {
-  if (S.time === 17 * 60) novoVeiculo(true, SPR.milkTruck, true);
+  if (S.time === 17 * 60) novoVeiculo(true, SPR.caminhaoLeite ? SPR.caminhaoLeite[(S.day || 0) % SPR.caminhaoLeite.length] : SPR.milkTruck, true);
   else if (S.time > DAY_START && S.time < 22 * 60 && Math.random() < 0.025) {
-    const desce = Math.random() < 0.5, i = (Math.random() * SPR.cars.length) | 0;
-    novoVeiculo(desce, desce ? SPR.cars[i] : SPR.carsUp[i]);
+    const desce = Math.random() < 0.5, [a, b] = sortearVeiculo();
+    novoVeiculo(desce, desce ? a : b);
   }
 }
 function recolherLeite() {
@@ -528,15 +548,28 @@ function recolherLeite() {
   o.n = 0; UI.refreshStatus(); SFX.harvest && SFX.harvest();
 }
 function atualizarVeiculos(dt) {
-  const parada = (LANE_Y + 1) * 16 - 30;
+  W.poeira = W.poeira || [];
   for (const v of W.vehicles) {
+    const parada = (LANE_Y + 1) * 16 - (v.img.height >> 1);
     if (v.leite && !v.feito && v.y >= parada) {
       if (!v.parou) { v.parou = 2.5; recolherLeite(); }
       v.parou -= dt; if (v.parou > 0) continue; v.feito = true;
     }
     v.y += v.vy * dt;
+    // poeira da estrada de terra saindo dos pneus de trás
+    if (W.get(Math.floor((v.x + v.img.width / 2) / 16), Math.floor((v.y + v.img.height / 2) / 16)) === G.ROAD) {
+      v.po = (v.po || 0) + dt * 26;
+      while (v.po >= 1) {
+        v.po--;
+        const traseira = v.vy > 0 ? v.y + 6 : v.y + v.img.height - 6;
+        const lado = Math.random() < .5 ? v.x + 3 : v.x + v.img.width - 3;
+        W.poeira.push({ x: lado + (Math.random() - .5) * 3, y: traseira, vx: (lado < v.x + v.img.width / 2 ? -1 : 1) * (4 + Math.random() * 10), vy: -v.vy * 0.12 + (Math.random() - .5) * 6, r: 1.2, t: 0, life: 0.8 + Math.random() * 0.6 });
+      }
+    }
   }
-  W.vehicles = W.vehicles.filter(v => v.y > -80 && v.y < MH * 16 + 40);
+  for (const p of W.poeira) { p.t += dt; p.x += p.vx * dt; p.y += p.vy * dt; p.vx *= 0.96; p.vy *= 0.96; p.r += dt * 4.5; }
+  W.poeira = W.poeira.filter(p => p.t < p.life);
+  W.vehicles = W.vehicles.filter(v => v.y > -v.img.height - 40 && v.y < MH * 16 + 40);
 }
 
 function update(dt) {
@@ -658,6 +691,7 @@ function autoTool(tx, ty) {
     else if (o.t === 'stone' || o.t === 'boulder' || o.t === 'pedrao') want = 'pick';
     else if (o.t === 'tocao' || o.t === 'tora') want = 'axe';
     else if (o.t === 'twig' || o.t === 'stump' || o.t === 'treestump' || o.t === 'tree' || o.t === 'arbusto') want = 'axe';
+    else if (o.t === 'poco') want = 'can';
   } else if (W.get(tx, ty) === G.WATER) want = 'can';
   else if (s) { if (!s.wet && (s.crop || (it && it.tool === 'hoe'))) want = 'can'; }
   if (!want || (it && it.tool === want)) return;

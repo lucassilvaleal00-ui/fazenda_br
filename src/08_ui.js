@@ -81,6 +81,9 @@ const UI = {
     $('m-continue').addEventListener('click', () => UI.closeMenu());
     $('m-zin').addEventListener('click', () => { setZoom(-1); SFX.ui(); });
     $('m-zout').addEventListener('click', () => { setZoom(1); SFX.ui(); });
+    $('z-in').addEventListener('click', () => { setZoom(-1); SFX.ui(); });
+    $('z-out').addEventListener('click', () => { setZoom(1); SFX.ui(); });
+    this.refreshZoom();
     $('m-auto').addEventListener('click', () => { S.autoTool = !S.autoTool; SFX.ui(); UI.refreshMenu(); });
     $('m-mute').addEventListener('click', () => { muted = !muted; try { localStorage.setItem('fazendabr_mudo', muted ? '1' : '0'); } catch (e) { } UI.refreshMenu(); SFX.ui(); });
     $('m-full').addEventListener('click', () => {
@@ -159,7 +162,13 @@ const UI = {
     $('m-auto').textContent = S.autoTool ? 'Ligado' : 'Desligado';
     $('m-mute').textContent = muted ? 'Desligado' : 'Ligado';
     $('m-full').textContent = document.fullscreenElement ? 'Sair' : 'Ativar';
-    $('m-zin').disabled = zoomLevel === 0; $('m-zout').disabled = zoomLevel === ZOOM_TILES.length - 1;
+    this.refreshZoom();
+  },
+  refreshZoom() {
+    for (const [a, b] of [['m-zin', 'z-in'], ['m-zout', 'z-out']]) {
+      const lim = a === 'm-zin' ? zoomLevel === 0 : zoomLevel === ZOOM_TILES.length - 1;
+      if ($(a)) $(a).disabled = lim; if ($(b)) $(b).disabled = lim;
+    }
   },
   confirmTitle() {
     this.dialog('Voltar à tela inicial?<br><small>O jogo fica salvo do jeito que está agora.</small>', [
@@ -168,6 +177,7 @@ const UI = {
   help() {
     const tc = `<table class="help">
       <tr><td>Andar</td><td>Toque num lugar do mapa, ou use o controle redondo</td></tr>
+      <tr><td>Zoom</td><td>Botões + e − embaixo do menu, ou pinça com dois dedos</td></tr>
       <tr><td>Usar</td><td>Toque no quadrado ao lado do personagem, ou no botão verde. Segure para repetir.</td></tr>
       <tr><td>Ação</td><td>Botão amarelo: colher, plantar, entrar em casa, ler placas</td></tr>
       <tr><td>Itens</td><td>Toque na barra de baixo; arraste para o lado para ver mais</td></tr>
@@ -256,6 +266,8 @@ const INPUT = {
       if (k === 'x' || k === 'enter') { lastInput = 'keys'; interact(); }
       if (k === 'e' || k === 'i' || k === 'tab') UI.openInv();
       if (k === 'escape') UI.openMenu();
+      if (k === '+' || k === '=') setZoom(-1);
+      if (k === '-' || k === '_') setZoom(1);
       const hi = hotkeys.indexOf(e.key);
       if (hi >= 0) { S.sel = hi; UI.refreshHotbar(); }
     });
@@ -264,9 +276,20 @@ const INPUT = {
 
     // toque ou clique no mapa: anda até lá ou age no quadrado ao lado
     let downAt = null;
+    // pinça com dois dedos: aproxima e afasta
+    const dedos = new Map(); let pinca = null;
+    const dist = () => { const [a, b] = [...dedos.values()]; return Math.hypot(a.x - b.x, a.y - b.y); };
+    canvas.addEventListener('pointerdown', e => { if (e.pointerType === 'touch') dedos.set(e.pointerId, { x: e.clientX, y: e.clientY }); if (dedos.size === 2) { pinca = { d0: Math.max(20, dist()), z0: zoomLevel }; downAt = null; HOLD.on = false; HOLD.tile = null; PATH = null; } }, true);
+    canvas.addEventListener('pointermove', e => {
+      if (!dedos.has(e.pointerId)) return; dedos.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (pinca && dedos.size === 2) setZoomAbs(pinca.z0 - Math.round(Math.log(dist() / pinca.d0) / Math.log(1.3)));
+    });
+    const tira = e => { dedos.delete(e.pointerId); if (dedos.size < 2) pinca = null; };
+    canvas.addEventListener('pointerup', tira); canvas.addEventListener('pointercancel', tira);
     canvas.addEventListener('pointerdown', e => {
       audio(); if (!UI.started || UI.modal) return;
       e.preventDefault();
+      if (pinca) return;
       const tile = this.toTile(e.clientX, e.clientY);
       if (e.pointerType === 'mouse' && e.button === 2) { mouseTile = tile; lastInput = 'mouse'; interact(); return; }
       downAt = { id: e.pointerId, tile };
@@ -280,7 +303,9 @@ const INPUT = {
     canvas.addEventListener('contextmenu', e => e.preventDefault());
     canvas.addEventListener('wheel', e => {
       if (!UI.started || UI.modal) return;
-      e.preventDefault(); S.sel = (S.sel + (e.deltaY > 0 ? 1 : HOTBAR - 1)) % HOTBAR; UI.refreshHotbar();
+      e.preventDefault();
+      if (e.ctrlKey || e.shiftKey) { setZoom(e.deltaY > 0 ? 1 : -1); return; } // Ctrl + rodinha = zoom
+      S.sel = (S.sel + (e.deltaY > 0 ? 1 : HOTBAR - 1)) % HOTBAR; UI.refreshHotbar();
     }, { passive: false });
     document.addEventListener('contextmenu', e => e.preventDefault());
     document.addEventListener('gesturestart', e => e.preventDefault());
@@ -326,6 +351,7 @@ function startPlaying(state) {
   $('title').classList.remove('show');
   document.body.classList.add('playing');
   UI.refreshHotbar(); UI.refreshStatus();
+  if (state.cercasNovas) { state.cercasNovas = false; setTimeout(() => UI.toast('Novidades: cercas novas, portões que abrem sozinhos e um poço ao lado da casa.'), 600); }
   if (state.mapaNovo) { state.mapaNovo = false; UI.dialog('<div class="big">Fazenda nova!</div>O mapa da fazenda foi redesenhado e ficou muito maior: casa perto da estrada, suporte de leite, lago, rio grande e mata em volta. Sua mochila, o dinheiro e o dia continuam os mesmos; a terra arada e as plantações do mapa antigo ficaram para trás.', [['Vamos lá!']]); }
   if (state.day === 1 && state.time === DAY_START && !state.seenHelp) {
     state.seenHelp = true;
@@ -355,7 +381,7 @@ function loop(t) {
 }
 
 window.addEventListener('load', async () => {
-  await Promise.all([carregarArvoresPNG(), carregarExtras()]);
+  await Promise.all([carregarArvoresPNG(), carregarExtras(), carregarV9()]);
   buildAllSprites();
   initCanvas();
   UI.init();

@@ -399,6 +399,7 @@ function buildAllSprites() {
   for (const kind in MUDAS_IMG) MUDAS_IMG[kind].forEach((c, i) => { if (c && SPR.treeYoung[kind]) SPR.treeYoung[kind][i + 1] = c; });
   // tocos: a base do tronco de cada árvore (mesmo desenho), com o corte por cima
   aplicarExtras();
+  aplicarV9();
   SPR.stumpVar = {};
   for (const kind in SPR.treeVar) SPR.stumpVar[kind] = SPR.treeVar[kind].map(tocoDaArvore);
 }
