@@ -30,8 +30,13 @@ function florestaCresce() {
   for (const d of W.decor) if (!d.bush && WILD_TREES[d.kind]) adultas.push([d.x, d.y, d.kind]);
   for (const [x, y, kind] of adultas) {
     if (Math.random() >= 0.15) continue;
-    const nx = x + ((Math.random() * 7) | 0) - 3, ny = y + ((Math.random() * 7) | 0) - 3;
-    if (livreParaNascer(nx, ny) && !novos.some(n => n[0] === nx && n[1] === ny)) novos.push([nx, ny, { t: 'tree', kind, stage: 0, hp: 10 }]);
+    // o coqueiro só espalha se tiver coco no pé (o coco que cai vira a semente)
+    const mae = S.objs.get(key(x, y));
+    if (kind === 'palmeira' && mae) { if (!(mae.cocos > 0)) continue; mae.cocos--; }
+    // a semente cai a 2 ou 3 quadrados da árvore mãe, para ter espaço de crescer
+    const ang = Math.random() * Math.PI * 2, r = 2 + Math.random() * 1.4;
+    const nx = Math.round(x + Math.cos(ang) * r), ny = Math.round(y + Math.sin(ang) * r);
+    if (livreParaNascer(nx, ny) && !novos.some(n => n[0] === nx && n[1] === ny)) novos.push([nx, ny, { t: 'tree', kind, stage: 0, hp: 10, d: 0 }]);
   }
   // arbustos adultos (plantados ou da mata): 10% de chance por noite de nascer um broto a até 2 quadrados
   const arbustos = [];
@@ -333,7 +338,7 @@ function applyTool(tool, tx, ty) {
           SFX.fall();
           gain('madeira', 40, tx, ty); // a árvore dá 40; o toco que fica dá mais 10
           if (Math.random() < .5) gain('seiva', 1 + ((Math.random() * 2) | 0), tx, ty);
-          gain(WILD_TREES[o.kind].seed, 1 + ((Math.random() * 3) | 0), tx, ty); // 1 a 3 sementes da espécie
+          gain(WILD_TREES[o.kind].seed, 1 + ((Math.random() * 3) | 0) + (o.cocos || 0), tx, ty); // 1 a 3 sementes da espécie (+ os cocos do pé)
         }
         return;
       }
@@ -409,6 +414,7 @@ function interact(fromUse = false) {
     if (!canAdd(FRUIT_TREES[o.kind].fruit, o.fruit)) { UI.toast('A mochila está cheia!'); return; }
     gain(FRUIT_TREES[o.kind].fruit, o.fruit, tx, ty); o.fruit = 0; W.shakes.set(k, 0.4); SFX.harvest(); return;
   }
+  if (o && o.t === 'tree' && o.stage === 4 && o.kind === 'palmeira') { W.shakes.set(k, 0.4); SFX.rustle(); colherCocos(o, tx, ty); return; }
   if (o && o.t === 'tree' && o.stage === 4) {
     W.shakes.set(k, 0.4); SFX.rustle();
     // árvore de enfeite: balança e solta folhas/flores; às vezes cai uma semente (Stardew: 5% por dia)
@@ -423,6 +429,8 @@ function interact(fromUse = false) {
   if (!it) return;
   if (it.cat === 'semente') return plantCrop(tx, ty, it);
   if (it.cat === 'semente_arvore') return plantTree(tx, ty, it);
+  // coco: numa terra livre vira coqueiro; em outro lugar, é comida
+  if (it.tree) { const oo = S.objs.get(key(tx, ty)); if (tillable(tx, ty) && !S.soil.has(key(tx, ty)) && !inHouse(tx, ty) && (!oo || oo.t === 'tuft' || oo.t === 'flor')) return plantTree(tx, ty, it); }
   if (it.cat === 'muda') return plantFruitTree(tx, ty, it);
   if (it.energy) return UI.askEat(it);
 }
@@ -439,7 +447,7 @@ function plantTree(tx, ty, it) {
   const k = key(tx, ty);
   const oo = S.objs.get(k);
   if (!tillable(tx, ty) || (oo && oo.t !== 'tuft' && oo.t !== 'flor') || S.soil.has(k) || inHouse(tx, ty)) { UI.toast('Não dá para plantar aqui.'); return; }
-  S.objs.set(k, { t: 'tree', kind: it.tree, stage: 0, hp: 10 });
+  S.objs.set(k, { t: 'tree', kind: it.tree, stage: 0, hp: 10, d: 0 });
   removeSel(1); SFX.plant();
 }
 function plantFruitTree(tx, ty, it) {
@@ -479,6 +487,7 @@ function tickTime(dt) {
   while (minAcc >= 1) {
     minAcc--; S.time++;
     trafegoMinuto();
+    if (typeof sementesMinuto === 'function') sementesMinuto();
     if (S.time % 10 === 0) UI.refreshStatus();
     if (S.time === 24 * 60) UI.toast('Já é meia-noite. Melhor ir dormir…');
     if (S.time >= PASS_OUT) { passOut(); return; }
@@ -517,7 +526,11 @@ function newDay() {
       // como no Stardew: 20% de chance por dia de passar de fase; não vira árvore adulta colada em outra árvore adulta
       // cada espécie cresce no seu ritmo; não vira árvore adulta colada em outra árvore adulta
       const cresce = (WILD_TREES[o.kind] && WILD_TREES[o.kind].cresce) || 0.2;
-      if (o.stage < 4 && Math.random() < cresce && !(o.stage === 3 && arvoreAdultaPerto(k))) { o.stage++; if (o.stage === 4) o.hp = 10; }
+      // a semente fica pelo menos 2 noites no chão; a árvore média, pelo menos 2 noites antes de virar adulta
+      o.d = (o.d || 0) + 1;
+      const minimo = [2, 1, 1, 2][o.stage] || 0;
+      if (o.stage < 4 && o.d >= minimo && Math.random() < cresce && !(o.stage === 3 && arvoreAdultaPerto(k))) { o.stage++; o.d = 0; if (o.stage === 4) o.hp = 10; }
+      else if (o.stage === 4 && o.kind === 'palmeira') { if ((o.cocos || 0) < 4 && Math.random() < 0.6) o.cocos = (o.cocos || 0) + 1; } // primavera e verão: até 4 cocos
       else if (o.stage === 4 && !o.seed && Math.random() < 0.5) o.seed = true; // sacudir a árvore dá a semente
     } else if (o.t === 'arbusto') {
       if (o.stage < 4 && Math.random() < 0.2) o.stage++;
@@ -603,6 +616,7 @@ function atualizarVeiculos(dt) {
 
 function update(dt) {
   if (W && W.vehicles) atualizarVeiculos(dt);
+  if (W && typeof atualizarCaindo === 'function') atualizarCaindo(dt);
   if (exitMsgT > 0) exitMsgT -= dt;
   // animação de ferramenta
   if (P1.anim) {
@@ -679,6 +693,8 @@ function hasAction(tx, ty) {
 // toque num quadrado: perto = age; longe = anda até lá (e age se houver algo)
 function tapTile(tx, ty) {
   if (tx < 0 || ty < 0 || tx >= MW || ty >= MH) return;
+  // toque na copa de uma árvore adulta (acima do tronco) vale como toque na árvore
+  if (!S.objs.has(key(tx, ty))) for (let dy = 1; dy <= 3; dy++) { const o = S.objs.get(key(tx, ty + dy)); if (o && o.t === 'tree' && o.stage === 4) { ty += dy; break; } if (o) break; }
   const [px, py] = playerTile();
   const near = Math.abs(tx - px) <= 1 && Math.abs(ty - py) <= 1 && !(tx === px && ty === py);
   W.tapMark = { x: tx, y: ty, t: 0 };
@@ -739,7 +755,7 @@ function smartAct(tx, ty, repeat = false) {
   const k = key(tx, ty), s = S.soil.get(k), o = S.objs.get(k);
   let it = selItem();
   const ready = s && s.crop && s.crop.days >= CROPS[s.crop.id].total;
-  const special = (tx === HOUSE.doorX && ty === HOUSE.doorY) || (o && (o.t === 'sign' || (o.t === 'ftree' && o.fruit > 0)));
+  const special = (tx === HOUSE.doorX && ty === HOUSE.doorY) || (o && (o.t === 'sign' || (o.t === 'ftree' && o.fruit > 0) || (o.t === 'tree' && o.stage === 4 && o.kind === 'palmeira' && o.cocos > 0)));
   if (!repeat && (ready || special)) { interact(); HOLD.on = false; return; }
   // árvore adulta: com ferramenta na mão, troca para o machado e corta; sem ferramenta, sacode
   if (!repeat && o && o.t === 'tree' && o.stage === 4 && !(it && it.cat === 'ferramenta' && S.autoTool) && !(it && it.tool === 'axe')) { interact(); return; }

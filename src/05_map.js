@@ -105,8 +105,8 @@ function buildMap() {
       objs.set(k(x, y), { t: 'tree', kind: pick(ARV), stage: 4, hp: 10 });
       continue;
     }
-    // beira da água: taboas e gramíneas
-    if (agua && rnd() < 0.5) { beira.push({ x, y, v: (rnd() * 4) | 0 }); continue; }
+    // perto da água fica mais limpo (as taboas e gramíneas ficam dentro d'água, na beirada)
+    if (agua && rnd() < 0.5) continue;
     const r = rnd();
     // peças grandes de 2x2: toco grande, tora caída e pedra grande
     if (!casa && r < 0.012) { const q = rnd(); if (q < 0.35) grande(x, y, 'tocao'); else if (q < 0.6) grande(x, y, 'tora'); else grande(x, y, 'pedrao', { v: (rnd() * 6) | 0 }); continue; }
@@ -125,6 +125,15 @@ function buildMap() {
     }
   }
   decor.sort((a, b) => a.y - b.y);
+  // v11: taboas e gramíneas dentro da água, na beirada (encostadas na margem)
+  for (let y = 1; y < MH - 1; y++) for (let x = 1; x < MW - 1; x++) {
+    if (get(x, y) !== G.WATER) continue;
+    const terra = (a, b) => { const g = get(a, b); return g !== G.WATER && g !== G.BRIDGE && g !== G.ROAD; };
+    const lados = [[0, -1], [1, 0], [0, 1], [-1, 0]].filter(([dx, dy]) => terra(x + dx, y + dy));
+    if (!lados.length || hash2(x, y, 41) >= 0.42) continue;
+    const [dx, dy] = lados[(hash2(x, y, 42) * lados.length) | 0];
+    beira.push({ x, y, v: (hash2(x, y, 43) * 4) | 0, dx, dy });
+  }
   return { ground, objs, decor, get, beira };
 }
 

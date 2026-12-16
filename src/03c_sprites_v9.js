@@ -74,9 +74,7 @@ function drawGroundV9(g, tmp, tx, x, y) {
   if (!ehGrama(t)) {
     const nome = texDoTipo(t === G.WATER ? G.DIRT : t);
     pintarTex(g, nome, x, y);
-    if (t === G.ROAD && (x === ROAD.x0 + 1 || x === ROAD.x1 - 1)) { // marcas de pneu
-      g.fillStyle = 'rgba(90,58,28,0.2)'; g.fillRect(x * 16 + 3, y * 16, 3, 16); g.fillRect(x * 16 + 11, y * 16, 3, 16); g.fillStyle = 'rgba(255,240,200,0.12)'; g.fillRect(x * 16 + 6, y * 16, 1, 16); g.fillRect(x * 16 + 14, y * 16, 1, 16);
-    }
+    if (t === G.ROAD) marcasPneu(g, x, y); // v11: marcas de pneu onduladas e falhadas, duas por mão
     if (t === G.DIRT && SPR.decorTerra.length && hash2(x, y, 11) < 0.05) {
       const im = SPR.decorTerra[(hash2(x, y, 12) * SPR.decorTerra.length) | 0];
       g.drawImage(im, x * 16 + ((hash2(x, y, 13) * (16 - im.width)) | 0), y * 16 + ((hash2(x, y, 14) * (16 - im.height)) | 0));
@@ -86,17 +84,22 @@ function drawGroundV9(g, tmp, tx, x, y) {
   // grama: lados que encostam em algo que não é grama ganham borda irregular
   const nao = (a, b) => !ehGrama(W.get(a, b));
   const m = (nao(x, y - 1) ? 1 : 0) | (nao(x + 1, y) ? 2 : 0) | (nao(x, y + 1) ? 4 : 0) | (nao(x - 1, y) ? 8 : 0);
+  // cantos de dentro: vizinho em diagonal não é grama, mas os dois do lado são
+  const dg = (nao(x - 1, y - 1) && !(m & 1) && !(m & 8) ? 1 : 0) | (nao(x + 1, y - 1) && !(m & 1) && !(m & 2) ? 2 : 0) | (nao(x + 1, y + 1) && !(m & 4) && !(m & 2) ? 4 : 0) | (nao(x - 1, y + 1) && !(m & 4) && !(m & 8) ? 8 : 0);
   const nomeG = t === G.FOREST ? 'mata' : 'grama';
-  if (!m) pintarTex(g, nomeG, x, y);
+  if (!m && !dg) pintarTex(g, nomeG, x, y);
   else {
     // o que fica embaixo da borda: o chão do vizinho (estrada, caminho ou terra)
     let base = 'terra';
-    for (const [a, b] of [[x, y - 1], [x + 1, y], [x, y + 1], [x - 1, y]]) { const n = W.get(a, b); if (!ehGrama(n)) { base = texDoTipo(n); if (base !== 'terra') break; } }
+    for (const [a, b] of [[x, y - 1], [x + 1, y], [x, y + 1], [x - 1, y], [x - 1, y - 1], [x + 1, y - 1], [x + 1, y + 1], [x - 1, y + 1]]) { const n = W.get(a, b); if (!ehGrama(n)) { base = texDoTipo(n); if (base !== 'terra') break; } }
     pintarTex(g, base, x, y);
     tx.globalCompositeOperation = 'source-over'; tx.clearRect(0, 0, 16, 16);
     tx.save(); tx.translate(-x * 16, -y * 16); tx.fillStyle = padrao(tx, nomeG); tx.fillRect(x * 16, y * 16, 16, 16); tx.restore();
-    tx.globalCompositeOperation = 'destination-in'; tx.drawImage(mascaraGrama(m, (hash2(x, y, 1) * 2) | 0), 0, 0);
-    tx.globalCompositeOperation = 'source-over';
+    { // v11: beiradas onduladas e cantos redondos
+      const mk = mascaraGramaV11(x, y, m, dg), im = tx.getImageData(0, 0, 16, 16);
+      for (let i = 0; i < 256; i++) if (!mk[i]) im.data[i * 4 + 3] = 0;
+      tx.putImageData(im, 0, 0);
+    }
     // contorno: sombra embaixo da grama, luz em cima
     const d = tx.getImageData(0, 0, 16, 16).data, cor = SPR.texCor[nomeG];
     const solid = (a, b) => a < 0 || b < 0 || a > 15 || b > 15 || d[(b * 16 + a) * 4 + 3] > 0;
@@ -107,7 +110,7 @@ function drawGroundV9(g, tmp, tx, x, y) {
     }
   }
   if (t === G.COBBLE && SPR.passo.length) { const im = SPR.passo[(hash2(x, y, 3) * SPR.passo.length) | 0]; g.drawImage(im, x * 16 + 8 - (im.width >> 1), y * 16 + 8 - (im.height >> 1)); return; }
-  if ((t === G.GRASS || t === G.YARD) && !m && SPR.decorGrama.length && hash2(x, y, 5) < 0.09) {
+  if ((t === G.GRASS || t === G.YARD) && !m && SPR.decorGrama.length && hash2(x, y, 5) < (t === G.YARD ? 0.2 : 0.09)) {
     const im = SPR.decorGrama[(hash2(x, y, 6) * SPR.decorGrama.length) | 0];
     g.drawImage(im, x * 16 + ((hash2(x, y, 7) * (16 - im.width)) | 0), y * 16 + ((hash2(x, y, 8) * (16 - im.height)) | 0));
   }
@@ -199,10 +202,12 @@ function portaoSprite(o, tx, ty) {
 function buildVeiculosV9() {
   if (!V9.carro || !V9.caminhao_leite) return;
   const lista = [];
-  const add = (imgs, peso) => imgs.forEach(im => lista.push({ img: im, up: flipV9(im), peso }));
-  add(V9.carro, 3); add(V9.camionete, 3); add(V9.caminhao, 1.2);
-  if (V9.carro_velho) add([V9.carro_velho[0], V9.carro_velho[2]], 0.6);
-  if (V9.camionete_velha) add([V9.camionete_velha[0], V9.camionete_velha[2]], 0.6);
+  // v11: quem sobe a estrada mostra a traseira (Carros_parte_traseira); sem a imagem, usa a frente virada
+  const T = typeof V11 !== 'undefined' ? V11 : {};
+  const add = (imgs, peso, tras) => imgs.forEach((im, i) => lista.push({ img: im, up: tras && tras[i] ? tras[i] : flipV9(im), peso }));
+  add(V9.carro, 3, T.tras_carro); add(V9.camionete, 3, T.tras_camionete); add(V9.caminhao, 1.2, T.tras_caminhao);
+  if (V9.carro_velho) add([V9.carro_velho[0], V9.carro_velho[2]], 0.6, T.tras_carro_velho && [T.tras_carro_velho[0], T.tras_carro_velho[2]]);
+  if (V9.camionete_velha) add([V9.camionete_velha[0], V9.camionete_velha[2]], 0.6, T.tras_camionete_velha && [T.tras_camionete_velha[0], T.tras_camionete_velha[2]]);
   SPR.trafego = lista;
   SPR.caminhaoLeite = V9.caminhao_leite;
   SPR.cars = lista.map(v => v.img); SPR.carsUp = lista.map(v => v.up);

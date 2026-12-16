@@ -57,6 +57,7 @@ function buildGroundCanvas() {
   if (SPR.tex) { // v9: chão das imagens do usuário
     const [tmp, tx] = makeCanvas(16, 16);
     for (let y = 0; y < MH; y++) for (let x = 0; x < MW; x++) drawGroundV9(g, tmp, tx, x, y);
+    if (typeof manchasChao === 'function') manchasChao(g);
     groundCanvas = c; return;
   }
   for (let y = 0; y < MH; y++) for (let x = 0; x < MW; x++) {
@@ -105,7 +106,7 @@ function objSprite(o, tx, ty) {
     case 'leite': return [SPR.suporteN[Math.min(6, o.n || 0)], X, Y + 16 - 24];
     case 'sign': return [SPR.sign, X, Y - 16];
     case 'fence': return [cercaSprite(o, tx, ty), X, Y - 16];
-    case 'tree': { if (o.stage < 4) return [(SPR.treeYoung[o.kind] || SPR.treeYoung.jatoba)[o.stage], X, Y - 16]; const im = treeImg(o.kind, X / 16, Y / 16); return [im, X + 8 - (im.width >> 1), Y + 16 - im.height, true]; }
+    case 'tree': { if (o.stage < 4) { const im = (SPR.treeYoung[o.kind] || SPR.treeYoung.jatoba)[o.stage]; return [im, X + 8 - (im.width >> 1), Y + 16 - im.height, o.stage === 3 && im.height > 40]; } const im = treeImg(o.kind, X / 16, Y / 16); return [im, X + 8 - (im.width >> 1), Y + 16 - im.height, true]; }
     case 'ftree': {
       if (o.age >= 28) return [SPR.tree[o.kind], X - 16, Y + 16 - 80, true];
       const st = o.age < 7 ? 1 : o.age < 14 ? 2 : 3;
@@ -138,9 +139,9 @@ function render(dt) {
   for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
     if (W.get(x, y) === G.WATER) {
       const wm = waterMask(x, y);
-      ctx.drawImage(SPR.water[(wf + ((x + y) & 1)) % 4][wm], x * 16, y * 16);
+      ctx.drawImage(V10.agua ? aguaTile((wf + ((x + y) & 1)) % 4, wm, aguaDiag(x, y), hashTile(x, y) & 3) : SPR.water[(wf + ((x + y) & 1)) % 4][wm], x * 16, y * 16);
       if (SPR.pedraAgua && SPR.pedraAgua.length && hash2(x, y, 25) < 0.025) { const im = SPR.pedraAgua[(hash2(x, y, 26) * SPR.pedraAgua.length) | 0]; ctx.drawImage(im, x * 16 + 8 - (im.width >> 1), y * 16 + 10 - (im.height >> 1)); }
-      else if (!wm && SPR.vitoria && SPR.vitoria.length && hash2(x, y, 21) < 0.05) { const im = SPR.vitoria[(hash2(x, y, 22) * SPR.vitoria.length) | 0]; ctx.drawImage(im, x * 16 + 2 + ((hash2(x, y, 23) * 6) | 0), y * 16 + 2 + ((hash2(x, y, 24) * 6) | 0)); }
+      else if (SPR.vitoria && SPR.vitoria.length && hash2(x, y, 21) < (wm ? 0.09 : 0.04)) { const im = SPR.vitoria[(hash2(x, y, 22) * SPR.vitoria.length) | 0]; ctx.drawImage(im, x * 16 + 2 + ((hash2(x, y, 23) * 6) | 0), y * 16 + 2 + ((hash2(x, y, 24) * 6) | 0)); }
     }
     const s = S.soil.get(key(x, y));
     if (s) ctx.drawImage(SPR.tilled[s.wet ? 'wet' : 'dry'][soilMask(x, y)], x * 16, y * 16);
@@ -210,7 +211,14 @@ function render(dt) {
     ctx.globalAlpha = alpha;
     if (rot) {
       ctx.save(); ctx.translate(d.x + d.img.width / 2, d.y + d.img.height); ctx.rotate(rot);
-      ctx.drawImage(d.img, -d.img.width / 2, -d.img.height); ctx.restore();
+      ctx.drawImage(d.img, -d.img.width / 2, -d.img.height);
+      if (d.o && d.o.cocos) cocosNoPe(ctx, d.o, d.tx, d.ty, -d.img.width / 2, -d.img.height);
+      ctx.restore();
+    } else if (d.big && typeof balancoArvore === 'function') { // v11: árvores balançam com o vento (a base fica parada)
+      ctx.save(); ctx.translate(d.x + d.img.width / 2, d.y + d.img.height); ctx.transform(1, 0, balancoArvore(d), 1, 0, 0);
+      ctx.drawImage(d.img, -d.img.width / 2, -d.img.height);
+      if (d.o && d.o.cocos) cocosNoPe(ctx, d.o, d.tx, d.ty, -d.img.width / 2, -d.img.height);
+      ctx.restore();
     } else ctx.drawImage(d.img, d.x + ox, d.y);
     if (d.o && d.o.t === 'ftree' && d.o.age >= 28 && d.o.fruit > 0) ctx.drawImage(SPR.treeFruit[d.o.kind][d.o.fruit - 1], d.x, d.y);
     ctx.globalAlpha = 1;
@@ -222,6 +230,8 @@ function render(dt) {
     ctx.translate(f.x * 16 + 8, f.y * 16 + 14); ctx.rotate(f.dir * p * p * 1.5);
     { const im = f.ftree ? SPR.tree[f.kind] : treeImg(f.kind, f.x, f.y); ctx.drawImage(im, -im.width / 2, -im.height + 4); } ctx.restore();
   }
+  // sementes e cocos caindo
+  if (typeof desenharCaindo === 'function') desenharCaindo(ctx);
   // poeira levantada pelos pneus
   for (const p of W.poeira || []) { const a = 0.5 * (1 - p.t / p.life); ctx.fillStyle = `rgba(232,208,160,${a})`; ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2); ctx.fill(); }
   // partículas

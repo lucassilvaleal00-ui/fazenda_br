@@ -39,7 +39,7 @@ const ITEMS = {
   sem_jurema:      { name: 'Semente de Jurema', cat: 'semente_arvore', tree: 'jurema', price: 5, desc: 'Árvore pequena e resistente, de folhas miúdas. Cresce muito rápido.' },
   sem_mogno:       { name: 'Semente de Mogno-brasileiro', cat: 'semente_arvore', tree: 'mogno', price: 5, desc: 'Árvore grande de copa larga e tronco avermelhado. Cresce bem devagar.' },
   sem_seringueira: { name: 'Semente de Seringueira', cat: 'semente_arvore', tree: 'seringueira', price: 5, desc: 'Árvore alta de tronco cinza-claro. Crescimento médio.' },
-  sem_palmeira:    { name: 'Semente de Palmeira', cat: 'semente_arvore', tree: 'palmeira', price: 5, desc: 'Palmeira de enfeite. Não dá coco.' },
+  coco:            { name: 'Coco', cat: 'fruta', tree: 'palmeira', price: 40, energy: 20, desc: 'Cai do coqueiro na primavera e no verão. Coma para ganhar energia, ou toque com ele numa terra livre para plantar um coqueiro.' },
   // materiais
   madeira: { name: 'Madeira', cat: 'material', price: 2, desc: 'Material de construção.' },
   galao_leite: { name: 'Galão de leite', cat: 'produto', price: 300, desc: 'Coloque no suporte ao lado da casa: o caminhão do leite passa às 17h e paga por ele.' },
@@ -83,12 +83,12 @@ const WILD_TREES = {
   jurema:      { name: 'Jurema', seed: 'sem_jurema', cresce: 0.34 },
   mogno:       { name: 'Mogno-brasileiro', seed: 'sem_mogno', cresce: 0.13 },
   seringueira: { name: 'Seringueira', seed: 'sem_seringueira', cresce: 0.20 },
-  palmeira:    { name: 'Palmeira', seed: 'sem_palmeira', cresce: 0.20 }
+  palmeira:    { name: 'Coqueiro', seed: 'coco', cresce: 0.20 }
 };
 const TREE_PETAL = { brauna: '#2a632c', angico: '#52922c', craibeira: '#97ba3c', jurema: '#52763c', mogno: '#327a34', seringueira: '#348846', palmeira: '#5fac4a' };
 // nomes antigos (saves anteriores): as árvores coloridas viraram as três espécies verdes
 const OLD_TREES = { jequitiba: 'brauna', araucaria: 'brauna', pinheiro: 'brauna', jatoba: 'brauna', paineira: 'brauna', pau_brasil: 'angico', ipe_roxo: 'angico', ipe: 'craibeira' };
-const OLD_ITEMS = { pinhao: 'sem_brauna', sem_jequitiba: 'sem_brauna', sem_pinheiro: 'sem_brauna', sem_jatoba: 'sem_brauna', sem_paineira: 'sem_brauna', sem_pau_brasil: 'sem_angico', sem_ipe_roxo: 'sem_angico', sem_ipe: 'sem_craibeira' };
+const OLD_ITEMS = { pinhao: 'sem_brauna', sem_jequitiba: 'sem_brauna', sem_pinheiro: 'sem_brauna', sem_jatoba: 'sem_brauna', sem_paineira: 'sem_brauna', sem_pau_brasil: 'sem_angico', sem_ipe_roxo: 'sem_angico', sem_ipe: 'sem_craibeira', sem_palmeira: 'coco' };
 const FRUIT_TREES = {
   jabuticabeira: { name: 'Jabuticabeira', fruit: 'jabuticaba' },
   cajueiro:      { name: 'Cajueiro', fruit: 'caju' }
@@ -99,7 +99,7 @@ const START_ITEMS = [
   ['sem_alface', 15], ['sem_cenoura', 10], ['sem_couve', 5], ['sem_batatadoce', 5],
   ['sem_mandioca', 5], ['sem_feijao', 5], ['sem_morango', 5], ['sem_margarida', 5],
   ['muda_jabuticabeira', 1], ['muda_cajueiro', 1],
-  ['sem_brauna', 2], ['sem_angico', 2], ['sem_craibeira', 2], ['sem_jurema', 2], ['sem_mogno', 2], ['sem_seringueira', 2], ['sem_palmeira', 2]
+  ['sem_brauna', 2], ['sem_angico', 2], ['sem_craibeira', 2], ['sem_jurema', 2], ['sem_mogno', 2], ['sem_seringueira', 2], ['coco', 2]
 ];
 
 const DAYS_PT = ['Seg.', 'Ter.', 'Qua.', 'Qui.', 'Sex.', 'Sáb.', 'Dom.'];

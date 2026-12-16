@@ -116,7 +116,9 @@ function matoItens(o, tx, ty, k) {
 // taboas e gramíneas na beira da água (enfeite que o jogador atravessa)
 function beiraItens(b) {
   const im = SPR.beira[b.v % SPR.beira.length];
-  return { z: b.y * 16 + 13, img: im, x: b.x * 16 + 8 - (im.width >> 1), y: b.y * 16 + 15 - im.height, k: 'b' + b.x + ',' + b.y, mato: true, ph: (b.x * 7 + b.y) % 6 };
+  // dentro da água, puxada para o lado da margem
+  const ox = (b.dx || 0) * 4, oy = (b.dy || 0) * 3;
+  return { z: b.y * 16 + 13 + oy, img: im, x: b.x * 16 + 8 + ox - (im.width >> 1), y: b.y * 16 + 15 + oy - im.height, k: 'b' + b.x + ',' + b.y, mato: true, ph: (b.x * 7 + b.y) % 6 };
 }
 
 // ---------- portão da estrada aberto: cada folha na sua profundidade (não cobre o jogador) ----------
