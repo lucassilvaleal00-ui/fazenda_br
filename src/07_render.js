@@ -85,9 +85,13 @@ function objSprite(o, tx, ty) {
   const X = tx * 16, Y = ty * 16;
   switch (o.t) {
     case 'weed': return [SPR.weed[(o.v || 0) % SPR.weed.length], X, Y];
-    case 'stone': return [SPR.stone[(o.v || 0) % SPR.stone.length], X, Y];
-    case 'twig': return [SPR.twigVar ? SPR.twigVar[hashTile(tx, ty) % SPR.twigVar.length] : SPR.twig, X, Y];
-    case 'stump': case 'treestump': return [stumpImg(o, X / 16, Y / 16), X, Y];
+    case 'stone': { const im = SPR.stone[(o.v || 0) % SPR.stone.length]; return [im, X + 8 - (im.width >> 1), Y + 16 - im.height]; }
+    case 'twig': { const im = SPR.twigVar ? SPR.twigVar[hashTile(tx, ty) % SPR.twigVar.length] : SPR.twig; return [im, X + 8 - (im.width >> 1), Y + 16 - im.height]; }
+    case 'stump': case 'treestump': {
+      // tocos dos tiles novos: o toco grande fica onde a árvore foi cortada; no mato, grande ou pequeno
+      const im = SPR.tocoGrande ? (o.t === 'treestump' || hashTile(tx, ty) % 3 === 0 ? SPR.tocoGrande : SPR.tocoPequeno) : stumpImg(o, X / 16, Y / 16);
+      return [im, X + 8 - (im.width >> 1), Y + 17 - im.height];
+    }
     case 'boulder': return [SPR.boulder, X, Y];
     case 'tuft': { const im = SPR.tuftN[Math.min(4, o.n || 4)][o.v || 0]; return [im, X + 8 - (im.width >> 1), Y + 16 - im.height]; }
     case 'arbusto': { const im = o.stage >= 4 ? bushImg(0, 0, o.v) : SPR.bushStage ? SPR.bushStage[o.stage - 1] : SPR.bush; return [im, X + 8 - (im.width >> 1), Y + 16 - im.height]; }
@@ -96,12 +100,12 @@ function objSprite(o, tx, ty) {
     case 'portao': { const im = portaoSprite(o, tx, ty); return o.d === 'v' ? [im, X - 16, Y - 32] : [im, X, Y - 16]; }
     case 'parte': return null;
     case 'tocao': return [SPR.tocao || SPR.stump, X, Y];
-    case 'tora': return [SPR.tora || SPR.stump, X, Y];
-    case 'pedrao': return [SPR.pedrao ? SPR.pedrao[(o.v || 0) % SPR.pedrao.length] : SPR.boulder, X, Y];
+    case 'tora': { const im = SPR.toraVar ? SPR.toraVar[hashTile(tx, ty) % SPR.toraVar.length] : SPR.tora || SPR.stump; return [im, X + 16 - (im.width >> 1), Y + 32 - im.height]; }
+    case 'pedrao': { const im = SPR.pedrao ? SPR.pedrao[(o.v || 0) % SPR.pedrao.length] : SPR.boulder; return [im, X + 16 - (im.width >> 1), Y + 32 - im.height]; }
     case 'leite': return [SPR.suporteN[Math.min(6, o.n || 0)], X, Y + 16 - 24];
     case 'sign': return [SPR.sign, X, Y - 16];
     case 'fence': return [cercaSprite(o, tx, ty), X, Y - 16];
-    case 'tree': return o.stage >= 4 ? [treeImg(o.kind, X / 16, Y / 16), X - 16, Y + 16 - 80, true] : [SPR.treeYoung[o.kind][o.stage], X, Y - 16];
+    case 'tree': { if (o.stage < 4) return [(SPR.treeYoung[o.kind] || SPR.treeYoung.jatoba)[o.stage], X, Y - 16]; const im = treeImg(o.kind, X / 16, Y / 16); return [im, X + 8 - (im.width >> 1), Y + 16 - im.height, true]; }
     case 'ftree': {
       if (o.age >= 28) return [SPR.tree[o.kind], X - 16, Y + 16 - 80, true];
       const st = o.age < 7 ? 1 : o.age < 14 ? 2 : 3;
@@ -135,7 +139,8 @@ function render(dt) {
     if (W.get(x, y) === G.WATER) {
       const wm = waterMask(x, y);
       ctx.drawImage(SPR.water[(wf + ((x + y) & 1)) % 4][wm], x * 16, y * 16);
-      if (!wm && SPR.vitoria && SPR.vitoria.length && hash2(x, y, 21) < 0.05) { const im = SPR.vitoria[(hash2(x, y, 22) * SPR.vitoria.length) | 0]; ctx.drawImage(im, x * 16 + 2 + ((hash2(x, y, 23) * 6) | 0), y * 16 + 2 + ((hash2(x, y, 24) * 6) | 0)); }
+      if (SPR.pedraAgua && SPR.pedraAgua.length && hash2(x, y, 25) < 0.025) { const im = SPR.pedraAgua[(hash2(x, y, 26) * SPR.pedraAgua.length) | 0]; ctx.drawImage(im, x * 16 + 8 - (im.width >> 1), y * 16 + 10 - (im.height >> 1)); }
+      else if (!wm && SPR.vitoria && SPR.vitoria.length && hash2(x, y, 21) < 0.05) { const im = SPR.vitoria[(hash2(x, y, 22) * SPR.vitoria.length) | 0]; ctx.drawImage(im, x * 16 + 2 + ((hash2(x, y, 23) * 6) | 0), y * 16 + 2 + ((hash2(x, y, 24) * 6) | 0)); }
     }
     const s = S.soil.get(key(x, y));
     if (s) ctx.drawImage(SPR.tilled[s.wet ? 'wet' : 'dry'][soilMask(x, y)], x * 16, y * 16);
@@ -168,8 +173,10 @@ function render(dt) {
     const k = key(x, y);
     const o = S.objs.get(k);
     if (o) {
+      if ((o.t === 'tuft' || o.t === 'flor') && SPR.capimAlto) { list.push(...matoItens(o, x, y, k)); continue; }
+      if (o.t === 'portao' && SPR.cercaOk) { list.push(...portaoItens(o, x, y, k)); continue; }
       const sp = objSprite(o, x, y);
-      if (sp) list.push({ z: y * 16 + 15 + (o.t === 'tuft' ? -8 : 0) + (o.t === 'tocao' || o.t === 'tora' || o.t === 'pedrao' || o.t === 'poco' ? 16 : 0) + (o.t === 'portao' && o.d === 'v' ? 16 : 0), img: sp[0], x: sp[1], y: sp[2], big: sp[3], k, o, tx: x, ty: y });
+      if (sp) list.push({ z: y * 16 + 15 + (o.t === 'tuft' ? -8 : 0) + (o.t === 'tocao' || o.t === 'tora' || o.t === 'pedrao' || o.t === 'poco' ? 16 : 0) + 0, img: sp[0], x: sp[1], y: sp[2], big: sp[3], k, o, tx: x, ty: y });
     }
     const s = S.soil.get(k);
     if (s && s.crop) list.push({ z: y * 16 + 14, img: SPR.crop[s.crop.id][cropStage(s.crop.id, s.crop.days)], x: x * 16, y: y * 16 - 16, k });
@@ -177,7 +184,13 @@ function render(dt) {
   for (const d of W.decor) {
     if (d.x < x0 - 2 || d.x > x1 + 2 || d.y < y0 || d.y > y1 + 4) continue;
     if (d.bush) { const im = bushImg(d.x, d.y); list.push({ z: d.y * 16 + 15, img: im, x: d.x * 16 + 8 - (im.width >> 1), y: d.y * 16 + 18 - im.height }); }
-    else list.push({ z: d.y * 16 + 15, img: treeImg(d.kind, d.x, d.y), x: d.x * 16 - 16, y: d.y * 16 + 16 - 80, big: true });
+    else { const im = treeImg(d.kind, d.x, d.y); list.push({ z: d.y * 16 + 15, img: im, x: d.x * 16 + 8 - (im.width >> 1), y: d.y * 16 + 16 - im.height, big: true }); }
+  }
+  // taboas e gramíneas na beira da água
+  if (W.beira && SPR.beira) for (const b of W.beira) {
+    if (b.x < x0 - 1 || b.x > x1 + 1 || b.y < y0 || b.y > y1 + 2) continue;
+    const kb = key(b.x, b.y); if (S.objs.has(kb) || S.soil.has(kb)) continue;
+    list.push(beiraItens(b));
   }
   list.push({ z: (HOUSE.y + HOUSE.h) * 16 - 1, img: SPR.house, x: HOUSE.x * 16, y: HOUSE.y * 16, house: true });
   for (const v of W.vehicles || []) list.push({ z: v.y + v.img.height, img: v.img, x: v.x, y: v.y });
@@ -189,10 +202,11 @@ function render(dt) {
     if (d.player) { drawPlayer(); continue; }
     let ox = 0, rot = 0;
     const sh = d.k && W.shakes.get(d.k);
-    if (sh) { rot = Math.sin(animT * 40) * sh * (d.big ? 0.12 : 0.2); }
+    if (d.mato) { if (sh) rot = Math.sin(animT * 18 + d.ph) * Math.min(1, sh) * 0.35; else ox = Math.round(Math.sin(animT * 1.3 + d.ph) * 0.7); } // balança ao passar; brisa leve
+    else if (sh) { rot = Math.sin(animT * 40) * sh * (d.big ? 0.12 : 0.2); }
     let alpha = 1;
-    if (d.big && d.z > P1.y && pr.x + pr.w > d.x + 6 && pr.x < d.x + 42 && pr.y < d.y + 58 && pr.y + pr.h > d.y + 4) alpha = 0.45;
-    if (d.big) { ctx.fillStyle = 'rgba(0,0,0,0.22)'; ctx.beginPath(); ctx.ellipse(d.x + 24, d.y + 78, 13, 3.5, 0, 0, Math.PI * 2); ctx.fill(); }
+    if (d.big && d.z > P1.y && pr.x + pr.w > d.x + 6 && pr.x < d.x + d.img.width - 6 && pr.y < d.y + d.img.height - 22 && pr.y + pr.h > d.y + 4) alpha = 0.45;
+    if (d.big) { ctx.fillStyle = 'rgba(0,0,0,0.22)'; ctx.beginPath(); ctx.ellipse(d.x + d.img.width / 2, d.y + d.img.height - 2, 13, 3.5, 0, 0, Math.PI * 2); ctx.fill(); }
     ctx.globalAlpha = alpha;
     if (rot) {
       ctx.save(); ctx.translate(d.x + d.img.width / 2, d.y + d.img.height); ctx.rotate(rot);
@@ -206,7 +220,7 @@ function render(dt) {
     const p = Math.min(1, f.t / 0.8);
     ctx.save(); ctx.globalAlpha = 1 - Math.max(0, (f.t - 0.7) / 0.4);
     ctx.translate(f.x * 16 + 8, f.y * 16 + 14); ctx.rotate(f.dir * p * p * 1.5);
-    ctx.drawImage(f.ftree ? SPR.tree[f.kind] : treeImg(f.kind, f.x, f.y), -24, -76); ctx.restore();
+    { const im = f.ftree ? SPR.tree[f.kind] : treeImg(f.kind, f.x, f.y); ctx.drawImage(im, -im.width / 2, -im.height + 4); } ctx.restore();
   }
   // poeira levantada pelos pneus
   for (const p of W.poeira || []) { const a = 0.5 * (1 - p.t / p.life); ctx.fillStyle = `rgba(232,208,160,${a})`; ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2); ctx.fill(); }
@@ -225,9 +239,10 @@ function render(dt) {
     ctx.setTransform(sc, 0, 0, sc, -cx * sc, -cy * sc);
     ctx.globalAlpha = Math.min(1, night * 1.2);
     ctx.drawImage(SPR.houseGlow, HOUSE.x * 16, HOUSE.y * 16);
-    const g = ctx.createRadialGradient(HOUSE.x * 16 + 56, HOUSE.y * 16 + 76, 4, HOUSE.x * 16 + 56, HOUSE.y * 16 + 76, 70);
+    const gx = (HOUSE.doorX - HOUSE.x) * 16 + HOUSE.x * 16 + 8, gy = HOUSE.y * 16 + HOUSE.h * 16 - 36;
+    const g = ctx.createRadialGradient(gx, gy, 4, gx, gy, 80);
     g.addColorStop(0, 'rgba(255,200,110,0.28)'); g.addColorStop(1, 'rgba(255,200,110,0)');
-    ctx.fillStyle = g; ctx.fillRect(HOUSE.x * 16 - 30, HOUSE.y * 16, 180, 160);
+    ctx.fillStyle = g; ctx.fillRect(gx - 90, gy - 90, 180, 180);
     ctx.globalAlpha = 1; ctx.setTransform(1, 0, 0, 1, 0, 0);
   }
   if (rain) drawRain();

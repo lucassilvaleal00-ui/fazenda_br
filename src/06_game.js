@@ -17,7 +17,8 @@ const unkey = k => k.split(',').map(Number);
 function livreParaNascer(x, y) {
   if (x < 1 || y < 1 || x >= MW - 1 || y >= MH - 1) return false;
   const k = key(x, y);
-  if (!tillable(x, y) || inHouse(x, y) || S.objs.has(k) || S.soil.has(k)) return false;
+  const o = S.objs.get(k);
+  if (!tillable(x, y) || inHouse(x, y) || (o && o.t !== 'tuft' && o.t !== 'flor') || S.soil.has(k)) return false;
   if (x === HOUSE.doorX && Math.abs(y - HOUSE.doorY) <= 2) return false;
   return !W.decor.some(d => d.x === x && d.y === y);
 }
@@ -42,19 +43,28 @@ function florestaCresce() {
     if (livreParaNascer(nx, ny) && !novos.some(n => n[0] === nx && n[1] === ny))
       novos.push([nx, ny, { t: 'arbusto', stage: 1, v: (Math.random() * (SPR.bushVar ? SPR.bushVar.length : 1)) | 0 }]);
   }
-  // capim: 65% de chance por noite de crescer; o capim cheio (4 tufos) espalha para os lados
+  // grama alta e flores (v10, mais rápido que no Stardew): 85% de chance por noite de crescer;
+  // a moita cheia (4 tufos) espalha para os lados vazios. Não ocupam lugar de árvore nem de arbusto.
+  const ocupados = new Set(novos.map(n => key(n[0], n[1])));
+  const mato = [];
   for (const [k, o] of S.objs) {
-    if (o.t !== 'tuft' || Math.random() >= 0.65) continue;
+    if ((o.t !== 'tuft' && o.t !== 'flor') || Math.random() >= 0.85) continue;
     o.n = o.n || 4;
-    if (o.n < 4) { o.n = Math.min(4, o.n + ((Math.random() * 3) | 0)); continue; }
+    if (o.n < 4) { o.n = Math.min(4, o.n + 1 + ((Math.random() * 2) | 0)); continue; }
     const [x, y] = unkey(k);
     for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
-      const nx = x + dx, ny = y + dy;
-      if (Math.random() < 0.25 && livreParaNascer(nx, ny) && !novos.some(n => n[0] === nx && n[1] === ny))
-        novos.push([nx, ny, { t: 'tuft', v: (Math.random() * 3) | 0, n: 1 + ((Math.random() * 2) | 0) }]);
+      const nx = x + dx, ny = y + dy, nk = key(nx, ny);
+      if (Math.random() < (o.t === 'flor' ? 0.35 : 0.45) && !S.objs.has(nk) && !ocupados.has(nk) && livreParaNascer(nx, ny)) {
+        ocupados.add(nk);
+        // de vez em quando o capim abre flor, e a flor solta capim
+        const vira = Math.random() < 0.06;
+        const t = (o.t === 'flor') !== vira ? 'flor' : 'tuft';
+        mato.push([nx, ny, t === 'flor' ? { t, c: o.t === 'flor' ? o.c : (Math.random() * 4) | 0, n: 1 + ((Math.random() * 2) | 0) } : { t, v: (Math.random() * 3) | 0, n: 1 + ((Math.random() * 2) | 0) }]);
+      }
     }
   }
   for (const [x, y, o] of novos) S.objs.set(key(x, y), o);
+  for (const [x, y, o] of mato) S.objs.set(key(x, y), o);
 }
 
 function arvoreAdultaPerto(k) {
@@ -101,7 +111,12 @@ function loadGame() {
     if (d.mapV === MAP_V_BASE) { // v9: troca cercas e vasos, põe portões e poço sem mexer no resto da fazenda
       cercasEPoco(d.objs, buildMap().get);
       for (const [k, o] of d.objs) if (['fence', 'portao', 'poco', 'parte', 'sign'].includes(o.t)) d.soil.delete(k);
-      d.mapV = MAP_V; d.cercasNovas = true;
+      d.mapV = 3; d.cercasNovas = true;
+    }
+    if (d.mapV === 3) { // v10: casa nova, poço ao lado dela, parte do capim vira flor
+      ajustarV10(d.objs, d.soil, buildMap().get);
+      if (d.py < (HOUSE.y + HOUSE.h) * 16 + 4 && d.px > HOUSE.x * 16 - 8 && d.px < (HOUSE.x + HOUSE.w) * 16 + 8) { d.px = SPAWN.x; d.py = SPAWN.y; }
+      d.mapV = MAP_V; d.novidadesV10 = true;
     }
     if (d.mapV !== MAP_V) { d.objs = buildMap().objs; d.soil = new Map(); d.px = SPAWN.x; d.py = SPAWN.y; d.mapV = MAP_V; d.mapaNovo = true; }
     return d;
@@ -114,7 +129,7 @@ const P1 = { x: 0, y: 0, dir: 'down', frame: 0, walkT: 0, moving: false, anim: n
 function startWorld(state) {
   PATH = null; HOLD.on = false; HOLD.tile = null;
   const m = buildMap();
-  W = { ground: m.ground, get: m.get, decor: m.decor, effects: [], texts: [], falling: [], shakes: new Map(), vehicles: [] };
+  W = { ground: m.ground, get: m.get, decor: m.decor, beira: m.beira || [], effects: [], texts: [], falling: [], shakes: new Map(), vehicles: [] };
   S = state;
   P1.x = S.px; P1.y = S.py; P1.dir = S.dir || 'down'; P1.anim = null;
 }
@@ -157,7 +172,7 @@ function objBlocks(o) {
   if (!o) return false;
   if (o.t === 'portao') return false; // portão abre sozinho quando o jogador chega perto
   if (o.t === 'parte') { const a = S.objs.get(key(o.ax, o.ay)); if (a && a.t === 'portao') return false; }
-  if (o.t === 'tuft') return false;
+  if (o.t === 'tuft' || o.t === 'flor') return false; // grama alta e flores: o jogador passa por dentro
   if (o.t === 'tree') return o.stage >= 2;
   if (o.t === 'arbusto') return o.stage >= 3;
   if (o.t === 'ftree') return o.age >= 7;
@@ -226,11 +241,11 @@ function toolUseful(tool, tx, ty) {
   const k = key(tx, ty), o = S.objs.get(k), s = S.soil.get(k);
   if (o && o.t === 'tree' && o.stage <= 1) return true;
   switch (tool) {
-    case 'hoe': return !s && tillable(tx, ty) && !inHouse(tx, ty) && (!o || o.t === 'tuft');
+    case 'hoe': return !s && tillable(tx, ty) && !inHouse(tx, ty) && (!o || o.t === 'tuft' || o.t === 'flor');
     case 'can': return W.get(tx, ty) === G.WATER || (o && o.t === 'poco') || (s && !s.wet && S.water > 0);
     case 'axe': return !!o && ['twig', 'stump', 'treestump', 'tree', 'ftree', 'arbusto', 'tocao', 'tora'].includes(o.t);
     case 'pick': return (!!o && (o.t === 'stone' || o.t === 'boulder' || o.t === 'pedrao')) || (s && !s.crop);
-    case 'scythe': return !!o && (o.t === 'weed' || o.t === 'tuft' || (o.t === 'arbusto' && o.stage <= 2));
+    case 'scythe': return !!o && (o.t === 'weed' || o.t === 'tuft' || o.t === 'flor' || (o.t === 'arbusto' && o.stage <= 2));
   }
   return false;
 }
@@ -268,7 +283,7 @@ function applyTool(tool, tx, ty) {
     case 'hoe': {
       if (soil) return;
       if (!tillable(tx, ty) || inHouse(tx, ty)) { SFX.thud(); return; }
-      if (o && o.t !== 'tuft') { SFX.thud(); return; }
+      if (o && o.t !== 'tuft' && o.t !== 'flor') { SFX.thud(); return; }
       if (o) S.objs.delete(k);
       S.soil.set(k, { wet: S.weather === 'chuva', crop: null });
       burst(cx, cy, COL.tilledL, 7); SFX.dig();
@@ -284,32 +299,41 @@ function applyTool(tool, tx, ty) {
     }
     case 'axe': {
       if (!o) { SFX.thud(); return; }
-      if (o.t === 'twig') { S.objs.delete(k); burst(cx, cy, COL.woodL, 8); SFX.chop(); gain('madeira', 1 + (Math.random() < .5 ? 1 : 0), tx, ty); return; }
+      if (o.t === 'twig') { // galho grande: 2 machadadas
+        o.hp = (o.hp ?? 2) - 1; burst(cx, cy, COL.woodL, 6); SFX.chop(); W.shakes.set(k, 0.2);
+        if (o.hp <= 0) { S.objs.delete(k); gain('madeira', 3 + ((Math.random() * 2) | 0), tx, ty); }
+        return;
+      }
       if (o.t === 'tocao' || o.t === 'tora') {
         o.hp = (o.hp ?? 10) - 1; burst(cx + 8, cy + 4, COL.woodL, 6); SFX.chop(); W.shakes.set(k, 0.2);
         if (o.hp <= 0) { removeBig(tx, ty); gain('madeira', 8 + ((Math.random() * 5) | 0), tx, ty); if (Math.random() < .5) gain('seiva', 1, tx, ty); }
         return;
       }
-      if (o.t === 'arbusto') {
-        o.hp = (o.hp ?? (o.stage >= 4 ? 4 : 1)) - 1; W.shakes.set(k, 0.25); burst(cx, cy - 4, COL.grassL, 6); SFX.chop();
-        if (o.hp <= 0) { S.objs.delete(k); gain('fibra', 1, tx, ty); if (o.stage >= 4) gain('madeira', 2, tx, ty); }
+      if (o.t === 'arbusto') { // muda, pequeno, médio e grande: o grande dá 5 madeiras
+        o.hp = (o.hp ?? [1, 1, 1, 2, 3][o.stage || 1]) - 1; W.shakes.set(k, 0.25); burst(cx, cy - 4, COL.grassL, 6); SFX.chop();
+        if (o.hp <= 0) {
+          S.objs.delete(k); burst(cx, cy - 4, COL.woodL, 6);
+          const mad = [0, 0, 1, 3, 5][o.stage || 1];
+          if (mad) gain('madeira', mad, tx, ty);
+          if (o.stage <= 2 || Math.random() < .5) gain('fibra', 1, tx, ty);
+        }
         return;
       }
       if (o.t === 'stump' || o.t === 'treestump') {
         o.hp = (o.hp || 5) - 1; burst(cx, cy, COL.woodL, 5); SFX.chop(); W.shakes.set(k, 0.2);
-        if (o.hp <= 0) { S.objs.delete(k); gain('madeira', o.t === 'stump' ? 3 : 4, tx, ty); if (Math.random() < .3) gain('seiva', 1, tx, ty); }
+        if (o.hp <= 0) { S.objs.delete(k); gain('madeira', o.t === 'stump' ? 5 : 10, tx, ty); if (Math.random() < .3) gain('seiva', 1, tx, ty); }
         return;
       }
       if (o.t === 'tree') {
         o.hp = (o.hp ?? 10) - 1; W.shakes.set(k, 0.25); burst(cx, cy - 6, COL.woodL, 5); SFX.chop();
-        if (o.stage < 4) { if (o.hp <= 7) { S.objs.delete(k); gain('madeira', o.stage === 3 ? 3 : 1, tx, ty); } return; }
+        if (o.stage < 4) { if (o.hp <= 7) { S.objs.delete(k); gain('madeira', o.stage === 3 ? 8 : 3, tx, ty); } return; }
         if (o.hp <= 0) {
           W.falling.push({ kind: o.kind, x: tx, y: ty, t: 0, dir: P1.x < cx ? 1 : -1 });
           S.objs.set(k, { t: 'treestump', hp: 5, kind: o.kind });
           SFX.fall();
-          gain('madeira', 10 + ((Math.random() * 5) | 0), tx, ty);
+          gain('madeira', 40, tx, ty); // a árvore dá 40; o toco que fica dá mais 10
           if (Math.random() < .5) gain('seiva', 1 + ((Math.random() * 2) | 0), tx, ty);
-          { const ns = (Math.random() * 3) | 0; if (ns) gain(WILD_TREES[o.kind].seed, ns, tx, ty); } // Stardew: 0 a 2 sementes
+          gain(WILD_TREES[o.kind].seed, 1 + ((Math.random() * 3) | 0), tx, ty); // 1 a 3 sementes da espécie
         }
         return;
       }
@@ -341,7 +365,7 @@ function applyTool(tool, tx, ty) {
       let any = false;
       for (const [x, y] of tiles) {
         const kk = key(x, y), oo = S.objs.get(kk);
-        if (oo && (oo.t === 'weed' || oo.t === 'tuft' || (oo.t === 'arbusto' && oo.stage <= 2))) {
+        if (oo && (oo.t === 'weed' || oo.t === 'tuft' || oo.t === 'flor' || (oo.t === 'arbusto' && oo.stage <= 2))) {
           S.objs.delete(kk); any = true; burst(x * 16 + 8, y * 16 + 10, COL.grassL, 6);
           if (oo.t === 'weed' && Math.random() < .5) gain('fibra', 1, x, y);
         }
@@ -390,6 +414,8 @@ function interact(fromUse = false) {
     // árvore de enfeite: balança e solta folhas/flores; às vezes cai uma semente (Stardew: 5% por dia)
     burst(tx * 16 + 8, ty * 16 - 30, TREE_PETAL[o.kind] || COL.grassL, 6);
     if (o.seed) { o.seed = false; gain(WILD_TREES[o.kind].seed, 1, tx, ty); }
+    else if (!o.sacudiu) UI.toast('A ' + WILD_TREES[o.kind].name + ' ainda não tem semente. Tente amanhã.');
+    o.sacudiu = true;
     return;
   }
   // plantar / comer com item na mão
@@ -411,14 +437,15 @@ function plantCrop(tx, ty, it) {
 }
 function plantTree(tx, ty, it) {
   const k = key(tx, ty);
-  if (!tillable(tx, ty) || S.objs.has(k) || S.soil.has(k) || inHouse(tx, ty)) { UI.toast('Não dá para plantar aqui.'); return; }
+  const oo = S.objs.get(k);
+  if (!tillable(tx, ty) || (oo && oo.t !== 'tuft' && oo.t !== 'flor') || S.soil.has(k) || inHouse(tx, ty)) { UI.toast('Não dá para plantar aqui.'); return; }
   S.objs.set(k, { t: 'tree', kind: it.tree, stage: 0, hp: 10 });
   removeSel(1); SFX.plant();
 }
 function plantFruitTree(tx, ty, it) {
   for (let y = ty - 1; y <= ty + 1; y++) for (let x = tx - 1; x <= tx + 1; x++) {
     const kk = key(x, y), oo = S.objs.get(kk);
-    if (!tillable(x, y) || inHouse(x, y) || S.soil.has(kk) || (oo && oo.t !== 'tuft')) {
+    if (!tillable(x, y) || inHouse(x, y) || S.soil.has(kk) || (oo && oo.t !== 'tuft' && oo.t !== 'flor')) {
       UI.toast('A muda precisa de espaço livre em volta (3×3), sem terra arada.'); return;
     }
   }
@@ -486,10 +513,12 @@ function newDay() {
   // árvores
   for (const [k, o] of S.objs) {
     if (o.t === 'tree') {
-      o.shaken = false;
+      o.shaken = false; o.sacudiu = false;
       // como no Stardew: 20% de chance por dia de passar de fase; não vira árvore adulta colada em outra árvore adulta
-      if (o.stage < 4 && Math.random() < 0.2 && !(o.stage === 3 && arvoreAdultaPerto(k))) { o.stage++; if (o.stage === 4) o.hp = 10; }
-      else if (o.stage === 4 && !o.seed && Math.random() < 0.05) o.seed = true;
+      // cada espécie cresce no seu ritmo; não vira árvore adulta colada em outra árvore adulta
+      const cresce = (WILD_TREES[o.kind] && WILD_TREES[o.kind].cresce) || 0.2;
+      if (o.stage < 4 && Math.random() < cresce && !(o.stage === 3 && arvoreAdultaPerto(k))) { o.stage++; if (o.stage === 4) o.hp = 10; }
+      else if (o.stage === 4 && !o.seed && Math.random() < 0.5) o.seed = true; // sacudir a árvore dá a semente
     } else if (o.t === 'arbusto') {
       if (o.stage < 4 && Math.random() < 0.2) o.stage++;
     } else if (o.t === 'ftree') {
@@ -600,6 +629,11 @@ function update(dt) {
     P1.walkT += dt;
     P1.frame = Math.floor(P1.walkT * 7) % 4;
   } else { P1.walkT = 0; P1.frame = 0; }
+  if (P1.moving) { // grama alta, flores e taboas balançam quando o jogador passa por dentro
+    const tx = Math.floor(P1.x / 16), ty = Math.floor((P1.y - 2) / 16), k = key(tx, ty), o = S.objs.get(k);
+    if (o && (o.t === 'tuft' || o.t === 'flor') && !(W.shakes.get(k) > 0.35)) { W.shakes.set(k, 0.7); if (Math.random() < 0.3) SFX.rustle && SFX.rustle(); }
+    const kb = 'b' + tx + ',' + ty; if (W.beira && !(W.shakes.get(kb) > 0.35) && W.beira.some(b => b.x === tx && b.y === ty)) W.shakes.set(kb, 0.7);
+  }
   if (!UI.modalOpen() && !UI.paused) tickTime(dt);
   // efeitos
   for (const e of W.effects) { e.t += dt; e.x += e.vx * dt; e.y += e.vy * dt; e.vy += 160 * dt; }
@@ -687,7 +721,7 @@ function autoTool(tx, ty) {
   const k = key(tx, ty), o = S.objs.get(k), s = S.soil.get(k);
   let want = null;
   if (o) {
-    if (o.t === 'weed' || o.t === 'tuft') want = 'scythe';
+    if (o.t === 'weed' || o.t === 'tuft' || o.t === 'flor') want = 'scythe';
     else if (o.t === 'stone' || o.t === 'boulder' || o.t === 'pedrao') want = 'pick';
     else if (o.t === 'tocao' || o.t === 'tora') want = 'axe';
     else if (o.t === 'twig' || o.t === 'stump' || o.t === 'treestump' || o.t === 'tree' || o.t === 'arbusto') want = 'axe';

@@ -3,9 +3,9 @@
 // estrada principal à direita (vai do norte ao sul), rio grande embaixo com ponte de madeira,
 // lago à esquerda e mata fechando as bordas.
 const MW = 160, MH = 124;
-const MAP_V = 3;
+const MAP_V = 4; // v10: casa maior, poço mudou de lugar, flores e grama alta
 const MAP_V_BASE = 2; // v9 só mexe nas cercas, portões, poço e vasos: o mapa da v8 é ajustado sem apagar nada
-const POCO = { x: 124, y: 9 };          // poço ao lado da casa (2x2)
+const POCO = { x: 119, y: 8 };          // poço ao lado da casa (2x2)
 const FARM_GATE = { x: 143, y: 13 };    // portão da fazenda na estrada (2 quadrados em pé)
 const YARD_GATE = { x: 130, y: 12 };    // portão de ferro do quintal (2 quadrados)
 const G = { DIRT: 0, GRASS: 1, PATH: 2, WATER: 3, CLIFF: 4, PLAT: 5, FOREST: 6, YARD: 7, COBBLE: 8, ROAD: 9, BRIDGE: 10 };
@@ -13,7 +13,7 @@ const BLOCK_GROUND = new Set([G.WATER, G.CLIFF, G.PLAT, G.FOREST]);
 
 const ROAD = { x0: 144, x1: 149 };          // estrada principal (6 quadrados de largura)
 const RIVER = { y0: 104, y1: 110 };         // rio grande
-const HOUSE = { x: 127, y: 5, w: 7, h: 6, doorX: 130, doorY: 10 };
+const HOUSE = { x: 123, y: 4, w: 10, h: 7, doorX: 130, doorY: 10 }; // v10: casa nova (10x7, varanda e escada na frente da porta)
 const MILK = { x: 136, y: 9 };              // suporte de galões (2 quadrados de largura)
 const LANE_Y = 13;                          // estradinha na frente da casa (y 13 e 14)
 
@@ -68,10 +68,11 @@ function buildMap() {
   // ---------- objetos ----------
   const objs = new Map();
   const decor = []; // árvores e arbustos da mata (só enfeite)
+  const beira = []; // taboas e gramíneas na beira da água (só enfeite)
   const k = (x, y) => x + ',' + y;
   const rnd = makeRng(2026);
   const pick = (list) => { let t = rnd() * list.reduce((a, b) => a + b[1], 0); for (const [k2, w] of list) { if ((t -= w) < 0) return k2; } return list[0][0]; };
-  const ARV = [['jatoba', 4], ['pau_brasil', 3], ['paineira', 1.5], ['ipe', 1.5], ['ipe_roxo', 1.5], ['palmeira', 1]];
+  const ARV = [['brauna', 3], ['angico', 3], ['craibeira', 2.5], ['jurema', 1.5], ['mogno', 1.2], ['seringueira', 1.5], ['palmeira', 0.8]];
 
   // cercas, portões, poço, suporte de leite e placa (v9)
   cercasEPoco(objs, get);
@@ -104,24 +105,27 @@ function buildMap() {
       objs.set(k(x, y), { t: 'tree', kind: pick(ARV), stage: 4, hp: 10 });
       continue;
     }
+    // beira da água: taboas e gramíneas
+    if (agua && rnd() < 0.5) { beira.push({ x, y, v: (rnd() * 4) | 0 }); continue; }
     const r = rnd();
     // peças grandes de 2x2: toco grande, tora caída e pedra grande
-    if (!casa && r < 0.012) { const q = rnd(); if (q < 0.35) grande(x, y, 'tocao'); else if (q < 0.6) grande(x, y, 'tora'); else grande(x, y, 'pedrao', { v: (rnd() * 3) | 0 }); continue; }
+    if (!casa && r < 0.012) { const q = rnd(); if (q < 0.35) grande(x, y, 'tocao'); else if (q < 0.6) grande(x, y, 'tora'); else grande(x, y, 'pedrao', { v: (rnd() * 6) | 0 }); continue; }
     const dens = casa ? 0.12 : 0.42;
     if (r < dens) {
       const q = rnd(); let o;
-      if (q < 0.26) o = { t: 'weed', v: (rnd() * 3) | 0 };
-      else if (q < 0.48) o = { t: 'tuft', v: (rnd() * 3) | 0, n: 2 + ((rnd() * 3) | 0) };
-      else if (q < 0.66) o = { t: 'stone', v: (rnd() * 6) | 0 };
-      else if (q < 0.8) o = { t: 'twig' };
-      else if (q < 0.9) o = { t: 'arbusto', stage: 4, v: (rnd() * 9) | 0 };
-      else if (q < 0.96) o = { t: 'stump', hp: 5 };
-      else o = { t: 'stone', v: (rnd() * 6) | 0 };
+      if (q < 0.2) o = { t: 'weed', v: (rnd() * 3) | 0 };
+      else if (q < 0.42) o = { t: 'tuft', v: (rnd() * 3) | 0, n: 2 + ((rnd() * 3) | 0) };
+      else if (q < 0.52) o = { t: 'flor', c: (smoothNoise(x, y, 7, 77) * 4) | 0, n: 2 + ((rnd() * 3) | 0) };
+      else if (q < 0.68) o = { t: 'stone', v: (rnd() * 11) | 0 };
+      else if (q < 0.74) o = { t: 'twig' };
+      else if (q < 0.87) o = { t: 'arbusto', stage: rnd() < 0.6 ? 4 : 1 + ((rnd() * 3) | 0), v: (rnd() * 9) | 0 };
+      else if (q < 0.93) o = { t: 'stump', hp: 5 };
+      else o = { t: 'stone', v: (rnd() * 11) | 0 };
       objs.set(k(x, y), o);
     }
   }
   decor.sort((a, b) => a.y - b.y);
-  return { ground, objs, decor, get };
+  return { ground, objs, decor, get, beira };
 }
 
 // v9: cerca de ferro no quintal com portão, cerca de madeira ao longo da estrada com portão na entrada,
@@ -150,4 +154,19 @@ function cercasEPoco(objs, get) {
   for (const [dx, dy] of [[1, 0], [0, 1], [1, 1]]) por(POCO.x + dx, POCO.y + dy, { t: 'parte', ax: POCO.x, ay: POCO.y });
   // placa da estrada, do lado de dentro do portão
   por(ROAD.x0 - 3, LANE_Y + 2, { t: 'sign', text: 'estrada' });
+}
+
+// v10: ajusta um mapa salvo da v9 sem apagar a fazenda: limpa o lugar da casa nova, muda o poço de lugar
+// e transforma parte do capim em flores
+function ajustarV10(objs, soil, get) {
+  const k = (x, y) => x + ',' + y;
+  for (let y = HOUSE.y; y < HOUSE.y + HOUSE.h; y++) for (let x = HOUSE.x; x < HOUSE.x + HOUSE.w; x++) {
+    const o = objs.get(k(x, y));
+    if (o && o.t === 'parte') { const a = objs.get(k(o.ax, o.ay)); if (a && a.t !== 'leite') for (const [dx, dy] of [[0, 0], [1, 0], [0, 1], [1, 1]]) objs.delete(k(o.ax + dx, o.ay + dy)); }
+    if (o && o.t !== 'leite') objs.delete(k(x, y));
+    soil.delete(k(x, y));
+  }
+  cercasEPoco(objs, get);
+  let i = 0;
+  for (const o of objs.values()) if (o.t === 'tuft' && (i++ % 4 === 0)) { o.t = 'flor'; o.c = i % 4; }
 }

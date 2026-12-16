@@ -352,6 +352,7 @@ function startPlaying(state) {
   document.body.classList.add('playing');
   UI.refreshHotbar(); UI.refreshStatus();
   if (state.cercasNovas) { state.cercasNovas = false; setTimeout(() => UI.toast('Novidades: cercas novas, portões que abrem sozinhos e um poço ao lado da casa.'), 600); }
+  if (state.novidadesV10) { state.novidadesV10 = false; setTimeout(() => UI.dialog('<div class="big">Novidades na fazenda!</div>Casa nova, grama alta e flores que você atravessa, seis espécies de árvore (Braúna, Angico, Craibeira, Jurema, Mogno-brasileiro e Seringueira), cada uma com a sua semente. As árvores antigas viraram as novas espécies e o poço foi para o lado da casa.', [['Vamos lá!']]), 700); }
   if (state.mapaNovo) { state.mapaNovo = false; UI.dialog('<div class="big">Fazenda nova!</div>O mapa da fazenda foi redesenhado e ficou muito maior: casa perto da estrada, suporte de leite, lago, rio grande e mata em volta. Sua mochila, o dinheiro e o dia continuam os mesmos; a terra arada e as plantações do mapa antigo ficaram para trás.', [['Vamos lá!']]); }
   if (state.day === 1 && state.time === DAY_START && !state.seenHelp) {
     state.seenHelp = true;
@@ -381,7 +382,7 @@ function loop(t) {
 }
 
 window.addEventListener('load', async () => {
-  await Promise.all([carregarArvoresPNG(), carregarExtras(), carregarV9()]);
+  await Promise.all([carregarArvoresPNG(), carregarExtras(), carregarV9(), carregarV10()]);
   buildAllSprites();
   initCanvas();
   UI.init();

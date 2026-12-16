@@ -400,6 +400,7 @@ function buildAllSprites() {
   // tocos: a base do tronco de cada árvore (mesmo desenho), com o corte por cima
   aplicarExtras();
   aplicarV9();
+  aplicarV10();
   SPR.stumpVar = {};
   for (const kind in SPR.treeVar) SPR.stumpVar[kind] = SPR.treeVar[kind].map(tocoDaArvore);
 }

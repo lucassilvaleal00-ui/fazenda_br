@@ -32,12 +32,14 @@ const ITEMS = {
   muda_jabuticabeira: { name: 'Muda de Jabuticabeira', cat: 'muda', fruit: 'jabuticabeira', price: 300, desc: 'Árvore frutífera. Precisa de espaço livre ao redor. Adulta em 28 dias; dá frutos na primavera.' },
   muda_cajueiro:      { name: 'Muda de Cajueiro', cat: 'muda', fruit: 'cajueiro', price: 300, desc: 'Árvore frutífera. Precisa de espaço livre ao redor. Adulta em 28 dias; dá frutos na primavera.' },
   // árvores de enfeite: não dão fruto
-  sem_ipe:        { name: 'Semente de Ipê-amarelo', cat: 'semente_arvore', tree: 'ipe', price: 5, desc: 'Árvore de enfeite, toda coberta de flores amarelas.' },
-  sem_ipe_roxo:   { name: 'Semente de Ipê-roxo', cat: 'semente_arvore', tree: 'ipe_roxo', price: 5, desc: 'Árvore de enfeite, toda coberta de flores roxas.' },
-  sem_jatoba:     { name: 'Semente de Jatobá', cat: 'semente_arvore', tree: 'jatoba', price: 5, desc: 'Árvore de enfeite, grande e de copa fechada.' },
-  sem_paineira:   { name: 'Semente de Paineira', cat: 'semente_arvore', tree: 'paineira', price: 5, desc: 'Árvore de enfeite, de tronco barrigudo e flores rosa.' },
-  sem_palmeira:   { name: 'Semente de Palmeira', cat: 'semente_arvore', tree: 'palmeira', price: 5, desc: 'Palmeira de enfeite. Não dá coco.' },
-  sem_pau_brasil: { name: 'Semente de Pau-brasil', cat: 'semente_arvore', tree: 'pau_brasil', price: 5, desc: 'Árvore de enfeite, de copa verde fechada.' },
+  // árvores de enfeite (v10): cada espécie tem a sua semente e o seu jeito de crescer
+  sem_brauna:      { name: 'Semente de Braúna', cat: 'semente_arvore', tree: 'brauna', price: 5, desc: 'Árvore de madeira escura e copa verde-escura. Cresce devagar.' },
+  sem_angico:      { name: 'Semente de Angico', cat: 'semente_arvore', tree: 'angico', price: 5, desc: 'Árvore de tronco avermelhado e copa verde. Cresce rápido.' },
+  sem_craibeira:   { name: 'Semente de Craibeira', cat: 'semente_arvore', tree: 'craibeira', price: 5, desc: 'Árvore de tronco claro e copa verde-amarelada. Crescimento médio.' },
+  sem_jurema:      { name: 'Semente de Jurema', cat: 'semente_arvore', tree: 'jurema', price: 5, desc: 'Árvore pequena e resistente, de folhas miúdas. Cresce muito rápido.' },
+  sem_mogno:       { name: 'Semente de Mogno-brasileiro', cat: 'semente_arvore', tree: 'mogno', price: 5, desc: 'Árvore grande de copa larga e tronco avermelhado. Cresce bem devagar.' },
+  sem_seringueira: { name: 'Semente de Seringueira', cat: 'semente_arvore', tree: 'seringueira', price: 5, desc: 'Árvore alta de tronco cinza-claro. Crescimento médio.' },
+  sem_palmeira:    { name: 'Semente de Palmeira', cat: 'semente_arvore', tree: 'palmeira', price: 5, desc: 'Palmeira de enfeite. Não dá coco.' },
   // materiais
   madeira: { name: 'Madeira', cat: 'material', price: 2, desc: 'Material de construção.' },
   galao_leite: { name: 'Galão de leite', cat: 'produto', price: 300, desc: 'Coloque no suporte ao lado da casa: o caminhão do leite passa às 17h e paga por ele.' },
@@ -73,18 +75,20 @@ function cropStage(c, days) {
 }
 
 // árvores de enfeite (não dão fruto; cortadas, dão madeira e às vezes a semente)
+// cresce = chance por noite de a muda passar de fase (o Stardew usa 20%)
 const WILD_TREES = {
-  ipe:        { name: 'Ipê-amarelo', seed: 'sem_ipe' },
-  ipe_roxo:   { name: 'Ipê-roxo', seed: 'sem_ipe_roxo' },
-  jatoba:     { name: 'Jatobá', seed: 'sem_jatoba' },
-  paineira:   { name: 'Paineira', seed: 'sem_paineira' },
-  palmeira:   { name: 'Palmeira', seed: 'sem_palmeira' },
-  pau_brasil: { name: 'Pau-brasil', seed: 'sem_pau_brasil' }
+  brauna:      { name: 'Braúna', seed: 'sem_brauna', cresce: 0.16 },
+  angico:      { name: 'Angico', seed: 'sem_angico', cresce: 0.28 },
+  craibeira:   { name: 'Craibeira', seed: 'sem_craibeira', cresce: 0.22 },
+  jurema:      { name: 'Jurema', seed: 'sem_jurema', cresce: 0.34 },
+  mogno:       { name: 'Mogno-brasileiro', seed: 'sem_mogno', cresce: 0.13 },
+  seringueira: { name: 'Seringueira', seed: 'sem_seringueira', cresce: 0.20 },
+  palmeira:    { name: 'Palmeira', seed: 'sem_palmeira', cresce: 0.20 }
 };
-const TREE_PETAL = { ipe: '#f0c23a', ipe_roxo: '#d87abc', paineira: '#f59ab8', jatoba: '#357233', palmeira: '#5fac4a', pau_brasil: '#4a8f3b' };
-// nomes antigos (saves da v1/v2)
-const OLD_TREES = { jequitiba: 'jatoba', araucaria: 'jatoba', pinheiro: 'jatoba' };
-const OLD_ITEMS = { pinhao: 'sem_jatoba', sem_jequitiba: 'sem_jatoba', sem_pinheiro: 'sem_jatoba' };
+const TREE_PETAL = { brauna: '#2a632c', angico: '#52922c', craibeira: '#97ba3c', jurema: '#52763c', mogno: '#327a34', seringueira: '#348846', palmeira: '#5fac4a' };
+// nomes antigos (saves anteriores): as árvores coloridas viraram as três espécies verdes
+const OLD_TREES = { jequitiba: 'brauna', araucaria: 'brauna', pinheiro: 'brauna', jatoba: 'brauna', paineira: 'brauna', pau_brasil: 'angico', ipe_roxo: 'angico', ipe: 'craibeira' };
+const OLD_ITEMS = { pinhao: 'sem_brauna', sem_jequitiba: 'sem_brauna', sem_pinheiro: 'sem_brauna', sem_jatoba: 'sem_brauna', sem_paineira: 'sem_brauna', sem_pau_brasil: 'sem_angico', sem_ipe_roxo: 'sem_angico', sem_ipe: 'sem_craibeira' };
 const FRUIT_TREES = {
   jabuticabeira: { name: 'Jabuticabeira', fruit: 'jabuticaba' },
   cajueiro:      { name: 'Cajueiro', fruit: 'caju' }
@@ -95,7 +99,7 @@ const START_ITEMS = [
   ['sem_alface', 15], ['sem_cenoura', 10], ['sem_couve', 5], ['sem_batatadoce', 5],
   ['sem_mandioca', 5], ['sem_feijao', 5], ['sem_morango', 5], ['sem_margarida', 5],
   ['muda_jabuticabeira', 1], ['muda_cajueiro', 1],
-  ['sem_ipe', 2], ['sem_ipe_roxo', 2], ['sem_jatoba', 2], ['sem_paineira', 2], ['sem_palmeira', 2], ['sem_pau_brasil', 2]
+  ['sem_brauna', 2], ['sem_angico', 2], ['sem_craibeira', 2], ['sem_jurema', 2], ['sem_mogno', 2], ['sem_seringueira', 2], ['sem_palmeira', 2]
 ];
 
 const DAYS_PT = ['Seg.', 'Ter.', 'Qua.', 'Qui.', 'Sex.', 'Sáb.', 'Dom.'];
