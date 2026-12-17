@@ -36,7 +36,13 @@ const ITEMS = {
   coco:            { name: 'Coco', cat: 'fruta', tree: 'palmeira', price: 40, energy: 20, desc: 'Cai do coqueiro na primavera e no verão. Coma para ganhar energia, ou toque com ele numa terra livre para plantar um coqueiro.' },
   // materiais
   madeira: { name: 'Madeira', cat: 'material', price: 2, desc: 'Material de construção.' },
-  galao_leite: { name: 'Galão de leite', cat: 'produto', price: 300, desc: 'Coloque no suporte ao lado da casa: o caminhão do leite passa às 17h e paga por ele.' },
+  galao_leite: { name: 'Latão de leite', cat: 'produto', price: 300, desc: 'Latão cheio de leite. Coloque no suporte da porteira (cabem 5): o caminhão do leite passa às 17h e paga 300 por latão.' },
+  arame: { name: 'Linha de arame', cat: 'material', price: 10, desc: 'Arame liso. 1 linha + 1 madeira fazem 1 cerca de arame; 3 linhas fazem 1 portão de ferro (em Habilidades). Vem em rolos de 20 no Comércio.' },
+  cerca_madeira: { name: 'Cerca de madeira', cat: 'construcao', place: 'cerca', m: 'madeira', price: 4, desc: 'Toque num lugar livre perto de você para colocar. As cercas se emendam sozinhas. O machado tira de volta.' },
+  portao_madeira: { name: 'Portão de madeira', cat: 'construcao', place: 'portao', m: 'madeira', price: 6, desc: 'Ocupa 2 quadrados: ponha no meio de uma cerca. Abre sozinho quando você chega perto. O machado tira de volta.' },
+  cerca_arame: { name: 'Cerca de arame', cat: 'construcao', place: 'cerca', m: 'ferro', price: 12, desc: 'Mourão de madeira com arame liso. Toque num lugar livre perto de você para colocar. O machado tira de volta.' },
+  portao_ferro: { name: 'Portão de ferro', cat: 'construcao', place: 'portao', m: 'ferro', price: 30, desc: 'Ocupa 2 quadrados: ponha no meio de uma cerca. Abre sozinho quando você chega perto. O machado tira de volta.' },
+  caixote: { name: 'Caixote de madeira', cat: 'construcao', place: 'caixote', price: 10, desc: 'Guarda até 20 itens no total, de qualquer tipo. Toque para abrir. Segure o dedo em cima para carregar; segure num lugar livre para soltar.' },
   pedra:   { name: 'Pedra', cat: 'material', price: 2, desc: 'Material de construção.' },
   fibra:   { name: 'Fibra', cat: 'material', price: 1, desc: 'Tirada do mato. Serve para trabalhos manuais.' },
   seiva:   { name: 'Seiva', cat: 'material', price: 2, desc: 'Líquido grudento das árvores.' }

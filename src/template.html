@@ -50,7 +50,7 @@ button:focus-visible { outline: 3px solid #ffd23f; outline-offset: 2px; }
 .zbtn { width: 52px; height: 42px; min-height: 0; padding: 0; font-size: 30px; line-height: 1; background: var(--paper); color: var(--ink); border-color: var(--wood); box-shadow: inset 0 0 0 2px var(--wood2), 0 3px 0 rgba(0,0,0,.35); }
 .zbtn:disabled { opacity: .45; }
 #btn-menu { width: 52px; height: 52px; padding: 0; font-size: 30px; background: var(--paper); color: var(--ink); border-color: var(--wood); box-shadow: inset 0 0 0 2px var(--wood2), 0 3px 0 rgba(0,0,0,.35); }
-#clock { width: 168px; padding: 5px 9px 7px; font-size: 22px; line-height: 1; }
+#clock { min-width: 168px; padding: 5px 9px 7px; font-size: 22px; line-height: 1; }
 #clock .row { display: flex; align-items: center; justify-content: space-between; gap: 4px; }
 #clock img { width: 22px; height: 22px; image-rendering: pixelated; }
 #c-time { font-size: 30px; }
@@ -59,13 +59,20 @@ button:focus-visible { outline: 3px solid #ffd23f; outline-offset: 2px; }
 .meter { height: 10px; background: #3a2413; border-radius: 2px; overflow: hidden; }
 .meter i { display: block; height: 100%; width: 100%; transition: width .2s; }
 #water-fill { background: #3d9be0; }
+/* v15: atalhos de comércio e habilidades embaixo do relógio */
+#righttop { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; }
+#atalhos { display: flex; gap: 6px; }
+.atalho { width: 81px; min-height: 0; padding: 4px 2px 3px; font-size: 16px; line-height: 1; background: #a5602c; border-color: var(--wood); box-shadow: inset 0 0 0 2px #c97a42, 0 3px 0 rgba(0,0,0,.35); display: flex; flex-direction: column; align-items: center; gap: 2px; }
+.atalho img { width: 30px; height: 30px; image-rendering: pixelated; }
 </style>
 <div id="topbar" class="hud">
   <div id="lefttop"><button id="btn-menu" aria-label="Menu">☰</button><button id="z-in" class="zbtn" aria-label="Aproximar">+</button><button id="z-out" class="zbtn" aria-label="Afastar">−</button></div>
-  <div id="clock" class="panel">
+  <div id="righttop"><div id="clock" class="panel">
     <div class="row"><span id="c-day">Seg. 1</span><img id="ico-sun" alt=""><span id="c-time">6:00</span></div>
     <div class="row row2"><span id="c-season">Primavera</span><span><img id="ico-coin" alt="" style="vertical-align:-4px"> <span id="c-money">500</span></span></div>
     <div class="meters"><span>E</span><div class="meter" id="energy"><i id="energy-fill"></i></div><span>A</span><div class="meter" id="water"><i id="water-fill"></i></div></div>
+  </div>
+  <div id="atalhos"><button id="btn-loja" class="atalho" aria-label="Comércio"><img id="ico-loja" alt="">Comércio</button><button id="btn-hab" class="atalho" aria-label="Habilidades"><img id="ico-hab" alt="">Habilidades</button></div>
   </div>
 </div>
 
@@ -151,12 +158,46 @@ table.help td:first-child { color: #7a2e12; white-space: nowrap; }
 </style>
 <div id="inv" class="modal"><div class="panel">
   <h2>Mochila <span><button id="inv-sort" class="sec">Organizar</button><button id="inv-close">Fechar</button></span></h2>
-  <div class="lbl">Barra de itens (aparece embaixo da tela)</div>
-  <div id="gridHot" class="grid"></div>
-  <div class="lbl">Guardados</div>
-  <div id="gridRest" class="grid"></div>
+  <div class="lbl">Ferramentas</div>
+  <div id="gridFer" class="grid"></div>
+  <div class="lbl">Itens</div>
+  <div id="gridItens" class="grid"></div>
   <div id="inv-info"></div>
 </div></div>
+
+<div id="v15m" class="modal"><div class="panel">
+  <h2><span id="v15-tit"></span><button id="v15-close">Fechar</button></h2>
+  <div id="v15-corpo"></div>
+</div></div>
+<style>
+#v15m .panel { width: min(640px, 100%); padding: 10px 12px 12px; font-size: 21px; line-height: 1.1; }
+#v15m h2 { margin: 0 0 6px; font-weight: normal; font-size: 32px; color: #7a2e12; display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+#v15m h2 button { font-size: 21px; padding: 2px 12px; min-height: 44px; }
+#v15m .lbl { font-size: 19px; color: #8a6a4a; margin: 6px 2px 3px; }
+#v15m button { font-size: 20px; min-height: 42px; padding: 2px 12px; }
+#v15m button:disabled { opacity: .45; }
+.v15-abas { display: flex; gap: 4px; flex-wrap: wrap; margin-bottom: 8px; }
+#v15m .v15-abas button { flex: 1 1 auto; font-size: 19px; padding: 2px 8px; min-height: 40px; background: var(--paper2); color: var(--ink); border-color: var(--wood2); box-shadow: none; }
+#v15m .v15-abas button.on { background: #7a2e12; color: #fff6d8; border-color: #7a2e12; }
+.v15-lista { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 6px; }
+.v15-card { display: flex; gap: 6px; align-items: center; background: var(--paper2); border: 2px solid transparent; border-radius: 5px; padding: 4px; cursor: pointer; font-size: 19px; }
+.v15-card.on { border-color: #d8262a; background: #fbe6bd; }
+.v15-card .slot, .v15-rec .slot { width: 46px; height: 46px; }
+.preco { color: #6b4a00; white-space: nowrap; }
+.preco img, .v15-din img, .v15-rtx img { width: 18px; height: 18px; image-rendering: pixelated; vertical-align: -3px; }
+.v15-info { margin-top: 8px; min-height: 70px; display: flex; gap: 10px; align-items: flex-start; background: var(--paper2); padding: 8px; border-radius: 4px; }
+.v15-info > img { width: 48px; height: 48px; image-rendering: pixelated; flex: none; }
+.v15-din { margin-top: 6px; text-align: right; }
+.v15-sub { margin: 0 2px 8px; font-size: 19px; }
+.v15-rec { display: flex; gap: 8px; align-items: center; background: var(--paper2); border-radius: 5px; padding: 5px; margin-bottom: 5px; }
+.v15-rtx { flex: 1; font-size: 19px; }
+.v15-rtx .falta { color: #b0302a; }
+.v15-rbt { display: flex; flex-direction: column; gap: 4px; }
+#v15m .v15-rbt button { min-height: 36px; font-size: 18px; padding: 1px 10px; }
+.v15-lenha { display: flex; gap: 10px; align-items: center; background: var(--paper2); padding: 8px; border-radius: 4px; margin-bottom: 8px; }
+.v15-lenha img { width: 48px; height: 48px; image-rendering: pixelated; }
+.v15-bts { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 6px; }
+</style>
 
 <div id="dialog" class="modal"><div class="panel"><div id="dlg-text"></div><div id="dlg-btns"></div></div></div>
 

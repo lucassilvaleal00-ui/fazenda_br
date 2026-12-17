@@ -144,7 +144,7 @@ function cercaV(m, poste, w, e, cima) {
     if (poste || w || e) c.drawImage(s, 8, 0, 8, h, 4, y0, 8, h);
   }, null));
 }
-function ehCerca(o) { return o && (o.t === 'fence' || o.t === 'portao' || (o.t === 'parte' && S.objs.get(key(o.ax, o.ay)) && S.objs.get(key(o.ax, o.ay)).t === 'portao')); }
+function ehCerca(o) { return o && (o.t === 'fence' || o.t === 'portao' || o.t === 'portinha' || (o.t === 'parte' && S.objs.get(key(o.ax, o.ay)) && S.objs.get(key(o.ax, o.ay)).t === 'portao')); }
 function cercaSprite(o, tx, ty) {
   if (!SPR.cercaOk) return o.d === 'h' ? SPR.fenceH : o.d === 'v' ? SPR.fenceV : SPR.fencePost;
   const n = (a, b) => S.objs.get(key(a, b));
@@ -175,7 +175,7 @@ function portaoSprite(o, tx, ty) {
   let spr;
   if (o.d === 'v') {
     // portão da estrada (cerca em pé): fechado = duas tábuas em pé com dobradiças; aberto = folhas viradas para dentro da fazenda
-    const v = V9.vara_v, s = V9.cerca_madeira, f = V9.folha_mad[1], hh = s.height;
+    const fer = o.m === 'ferro', v = fer ? V9.vara_vf : V9.vara_v, s = fer ? V9.cerca_ferro : V9.cerca_madeira, f = (fer ? V9.folha_ferro : V9.folha_mad)[1], hh = s.height;
     spr = sprite(32, 80, c => {
       if (!aberto) {
         for (let y = 0; y < 2; y++) { c.drawImage(v, 16 + 5 - (v.width >> 1), 24 + y * 16); c.drawImage(v, 16 + 11 - (v.width >> 1), 24 + y * 16); }
@@ -187,8 +187,9 @@ function portaoSprite(o, tx, ty) {
       }
     }, null);
   } else {
-    // portão de ferro do quintal (2 quadrados de largura)
-    const p = V9.portao_ferro, s = V9.cerca_ferro, fl = V9.folha_ferro, hh = s.height;
+    // portão de 2 quadrados de largura: de ferro (quintal) ou de madeira (v16, da folha de cercas)
+    const mad = o.m === 'madeira' && typeof V15 !== 'undefined' && V15.portao_mad;
+    const p = mad ? V15.portao_mad : V9.portao_ferro, s = mad ? V9.cerca_madeira : V9.cerca_ferro, fl = mad ? V9.folha_mad : V9.folha_ferro, hh = s.height;
     spr = sprite(32, 32, c => {
       const yb = 31;
       if (!aberto) { c.drawImage(s, 0, 0, 4, hh, 0, yb - hh, 4, hh); c.drawImage(s, 4, 0, 4, hh, 28, yb - hh, 4, hh); c.drawImage(p, 16 - (p.width >> 1), yb - p.height); }

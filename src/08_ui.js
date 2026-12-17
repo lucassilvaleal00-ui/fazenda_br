@@ -73,10 +73,14 @@ const UI = {
     });
     const hb = $('hotbar');
     for (let i = 0; i < HOTBAR; i++) hb.appendChild(makeSlot(i, i => { S.sel = i; SFX.ui(); buzz(8); UI.refreshHotbar(); }));
-    for (let i = 0; i < INV_SIZE; i++) (i < HOTBAR ? $('gridHot') : $('gridRest')).appendChild(makeSlot(i, i => UI.invClick(i)));
+    // v14: um espaço extra na barra mostra o item escolhido na mochila quando ele não está entre os 12 primeiros
+    { const ex = makeSlot(-1, () => {}); ex.id = 'hot-extra'; ex.style.display = 'none'; hb.appendChild(ex); }
     $('btn-menu').addEventListener('click', () => UI.openMenu());
     $('btn-bag').addEventListener('click', () => UI.openInv());
     $('inv-close').addEventListener('click', () => UI.closeInv());
+    $('btn-loja').addEventListener('click', () => { SFX.ui(); V15UI.loja(); });
+    $('btn-hab').addEventListener('click', () => { SFX.ui(); V15UI.habilidades(); });
+    $('v15-close').addEventListener('click', () => { SFX.ui(); V15UI.fechar(); });
     $('inv-sort').addEventListener('click', () => UI.sortInv());
     $('m-continue').addEventListener('click', () => UI.closeMenu());
     $('m-zin').addEventListener('click', () => { setZoom(-1); SFX.ui(); });
@@ -97,10 +101,12 @@ const UI = {
     $('m-help').addEventListener('click', () => { UI.closeMenu(); UI.help(); });
     $('m-title').addEventListener('click', () => { UI.closeMenu(); UI.confirmTitle(); });
     $('ico-sun').src = iconURL('_sol'); $('ico-coin').src = iconURL('_moeda'); $('ico-bag').src = iconURL('_mochila');
+    $('ico-loja').src = iconURL('_loja'); $('ico-hab').src = iconURL('_habilidades');
   },
   refreshHotbar() {
     const slots = $('hotbar').children;
     for (let i = 0; i < HOTBAR; i++) { paintSlot(slots[i], S.inv[i]); slots[i].classList.toggle('sel', i === S.sel); }
+    { const ex = $('hot-extra'); if (ex) { const fora = S.sel >= HOTBAR && S.inv[S.sel]; ex.style.display = fora ? '' : 'none'; if (fora) { paintSlot(ex, S.inv[S.sel]); ex.classList.add('sel'); } } }
     const it = selItem();
     $('selname').textContent = it ? it.name : '';
     const sel = slots[S.sel]; if (sel && sel.scrollIntoView) sel.scrollIntoView({ block: 'nearest', inline: 'nearest' });
@@ -198,34 +204,31 @@ const UI = {
     $('inv').classList.add('show'); this.drawInv(); this.invInfo(S.sel);
   },
   closeInv() { $('inv').classList.remove('show'); this.modal = null; this.invPick = -1; this.refreshHotbar(); },
-  cells() { return [...$('gridHot').children, ...$('gridRest').children]; },
+  // v14: mochila em duas partes (ferramentas e outros itens); tocar escolhe o item e mostra o que é, sem mudar a ordem
   drawInv() {
-    this.cells().forEach((el, i) => { paintSlot(el, S.inv[i]); el.classList.toggle('pick', i === this.invPick); el.classList.toggle('sel', i === S.sel && this.invPick < 0); });
+    const fer = $('gridFer'), its = $('gridItens'); fer.innerHTML = ''; its.innerHTML = '';
+    const ehFer = s => s && ITEMS[s.id] && ITEMS[s.id].cat === 'ferramenta';
+    const cel = i => { const el = makeSlot(i, j => UI.invClick(j)); paintSlot(el, S.inv[i]); el.classList.toggle('sel', i === S.sel); return el; };
+    S.inv.forEach((s, i) => { if (ehFer(s)) fer.appendChild(cel(i)); });
+    S.inv.forEach((s, i) => { if (s && !ehFer(s)) its.appendChild(cel(i)); });
+    S.inv.forEach((s, i) => { if (!s) its.appendChild(cel(i)); });
   },
   invClick(i) {
     SFX.ui(); buzz(8);
-    if (this.invPick < 0) { if (S.inv[i]) this.invPick = i; }
-    else {
-      if (i !== this.invPick) {
-        const a = S.inv[this.invPick], b = S.inv[i];
-        if (a && b && a.id === b.id) { const mv = Math.min(a.n, 999 - b.n); b.n += mv; a.n -= mv; if (!a.n) S.inv[this.invPick] = null; }
-        else { S.inv[this.invPick] = b; S.inv[i] = a; }
-      }
-      this.invPick = -1;
-    }
-    this.drawInv(); this.invInfo(this.invPick >= 0 ? this.invPick : i);
+    if (S.inv[i]) { S.sel = i; this.refreshHotbar(); }
+    this.drawInv(); this.invInfo(i);
   },
   invInfo(i) {
     const s = S.inv[i], box = $('inv-info');
-    if (!s) { box.innerHTML = '<span class="muted">Toque num item para ver o que é. Depois toque em outro espaço para trocar de lugar: os 12 de cima aparecem na barra.</span>'; return; }
+    if (!s) { box.innerHTML = '<span class="muted">Toque num item para escolher e ver o que é. O item escolhido fica na sua mão.</span>'; return; }
     const it = ITEMS[s.id];
-    const cat = { ferramenta: 'Ferramenta', semente: 'Semente', cultivo: 'Colheita', flor: 'Flor', fruta: 'Fruta', muda: 'Muda de árvore', semente_arvore: 'Semente de árvore', material: 'Material' }[it.cat];
-    box.innerHTML = `<img src="${iconURL(s.id)}"><div><b>${it.name}</b> <span class="muted">· ${cat}${s.n > 1 ? ' · ' + s.n : ''}</span><br>${it.desc}${it.price ? `<br><span class="muted">Vale ${it.price} g cada</span>` : ''}${it.energy ? `<span class="muted"> · +${it.energy} energia</span>` : ''}${this.invPick >= 0 ? '<br><span class="muted">Agora toque onde quer colocar.</span>' : ''}${it.energy && this.invPick < 0 ? '<br><button id="inv-eat">Comer</button>' : ''}</div>`;
+    const cat = { ferramenta: 'Ferramenta', semente: 'Semente', cultivo: 'Colheita', flor: 'Flor', fruta: 'Fruta', muda: 'Muda de árvore', semente_arvore: 'Semente de árvore', material: 'Material', cogumelo: 'Cogumelo' }[it.cat];
+    box.innerHTML = `<img src="${iconURL(s.id)}"><div><b>${it.name}</b> <span class="muted">· ${cat || ''}${s.n > 1 ? ' · ' + s.n : ''}</span><br>${it.desc}${it.price ? `<br><span class="muted">Vale ${it.price} g cada</span>` : ''}${it.energy ? `<span class="muted"> · +${it.energy} energia</span>` : ''}${it.energy ? '<br><button id="inv-eat">Comer</button>' : ''}</div>`;
     const eb = $('inv-eat');
-    if (eb) eb.addEventListener('click', () => { S.sel = i < HOTBAR ? i : S.sel; const tmp = S.sel; if (i >= HOTBAR) { const t = S.inv[i]; S.inv[i] = S.inv[tmp]; S.inv[tmp] = t; } UI.closeInv(); eat(it); });
+    if (eb) eb.addEventListener('click', () => { S.sel = i; UI.closeInv(); eat(it); });
   },
   sortInv() {
-    const order = ['ferramenta', 'semente', 'muda', 'semente_arvore', 'cultivo', 'fruta', 'flor', 'material'];
+    const order = ['ferramenta', 'semente', 'muda', 'semente_arvore', 'cultivo', 'fruta', 'cogumelo', 'flor', 'material'];
     const tools = S.inv.filter(s => s && ITEMS[s.id].cat === 'ferramenta');
     const rest = S.inv.filter(s => s && ITEMS[s.id].cat !== 'ferramenta').sort((a, b) => order.indexOf(ITEMS[a.id].cat) - order.indexOf(ITEMS[b.id].cat) || ITEMS[a.id].name.localeCompare(ITEMS[b.id].name));
     const all = [...tools, ...rest];
@@ -260,6 +263,7 @@ const INPUT = {
       if (!UI.started) return;
       if (UI.modal === 'dialog') { if (k === 'escape') UI.closeDialog(); return; }
       if (UI.modal === 'menu') { if (k === 'escape') UI.closeMenu(); return; }
+      if (UI.modal === 'v15') { if (k === 'escape') { e.preventDefault(); V15UI.fechar(); } return; }
       if (UI.modal === 'inv') { if (['e', 'i', 'tab', 'escape'].includes(k)) { e.preventDefault(); UI.closeInv(); } return; }
       if (['arrowup', 'arrowdown', 'arrowleft', 'arrowright', ' ', 'tab'].includes(k)) e.preventDefault();
       if (['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'].includes(k)) { this.keys.add(k); lastInput = 'keys'; }
@@ -293,12 +297,24 @@ const INPUT = {
       if (pinca) return;
       const tile = this.toTile(e.clientX, e.clientY);
       if (e.pointerType === 'mouse' && e.button === 2) { mouseTile = tile; lastInput = 'mouse'; interact(); return; }
-      downAt = { id: e.pointerId, tile };
+      downAt = { id: e.pointerId, tile, x: e.clientX, y: e.clientY };
+      // v15: no caixote (ou carregando um), segurar o dedo pega/solta; um toque rápido age normalmente
+      if (precisaSegurarV15(tile)) {
+        const d0 = downAt;
+        d0.espera = setTimeout(() => { if (downAt === d0) { d0.longo = true; HOLD.on = false; PATH = null; segurarV15(tile); } }, 450);
+        return;
+      }
       const acted = tapTile(tile[0], tile[1]);
       // segurar o dedo no quadrado ao lado repete a ferramenta (cortar árvore, quebrar pedra)
       if (acted && selItem() && selItem().cat === 'ferramenta') setTimeout(() => { if (downAt && downAt.id === e.pointerId) { HOLD.on = true; HOLD.tile = tile; } }, 280);
     });
-    const up = e => { if (downAt && downAt.id === e.pointerId) { downAt = null; HOLD.on = false; HOLD.tile = null; } };
+    const up = e => {
+      if (downAt && downAt.id === e.pointerId) {
+        const d0 = downAt; downAt = null; HOLD.on = false; HOLD.tile = null;
+        if (d0.espera) { clearTimeout(d0.espera); if (!d0.longo && e.type === 'pointerup') tapTile(d0.tile[0], d0.tile[1]); }
+      }
+    };
+    canvas.addEventListener('pointermove', e => { if (downAt && downAt.id === e.pointerId && downAt.espera && Math.hypot(e.clientX - downAt.x, e.clientY - downAt.y) > 14) { clearTimeout(downAt.espera); downAt.espera = null; } });
     canvas.addEventListener('pointerup', up); canvas.addEventListener('pointercancel', up);
     canvas.addEventListener('mousemove', e => { if (!IS_TOUCH) { mouseTile = this.toTile(e.clientX, e.clientY); lastInput = 'mouse'; } });
     canvas.addEventListener('contextmenu', e => e.preventDefault());
@@ -353,6 +369,7 @@ function startPlaying(state) {
   document.body.classList.add('playing');
   UI.refreshHotbar(); UI.refreshStatus();
   if (state.cercasNovas) { state.cercasNovas = false; setTimeout(() => UI.toast('Novidades: cercas novas, portões que abrem sozinhos e um poço ao lado da casa.'), 600); }
+  if (state.novidadesV15) { state.novidadesV15 = false; setTimeout(() => UI.dialog('<div class="big">Novidades na fazenda!</div>Comércio e Habilidades (botões embaixo do relógio): compre arame e faça cercas, portões e caixotes. O suporte de leite foi para a porteira e agora leva 5 latões. Dá para andar na varanda e na oficina, sentar na cadeira e guardar até 999 madeiras na lenha ao lado da casa.', [['Vamos lá!']]), 800); }
   if (state.novidadesV13) { state.novidadesV13 = false; setTimeout(() => UI.toast('Novidades: amoras nos arbustos (toque para colher), poço novo, carros maiores com faróis à noite. As sementes de plantio saíram do jogo.'), 1400); }
   if (state.novidadesV12) { state.novidadesV12 = false; setTimeout(() => UI.toast('Novidades: casa maior, quintal com árvores, chuva com relâmpago e calendário (toque no painel do clima).'), 900); }
   if (state.novidadesV10) { state.novidadesV10 = false; setTimeout(() => UI.dialog('<div class="big">Novidades na fazenda!</div>Casa nova, grama alta e flores que você atravessa, seis espécies de árvore (Braúna, Angico, Craibeira, Jurema, Mogno-brasileiro e Seringueira), cada uma com a sua semente. As árvores antigas viraram as novas espécies e o poço foi para o lado da casa.', [['Vamos lá!']]), 700); }
@@ -385,7 +402,7 @@ function loop(t) {
 }
 
 window.addEventListener('load', async () => {
-  await Promise.all([carregarArvoresPNG(), carregarExtras(), carregarV9(), carregarV10(), carregarV11(), carregarV13()]);
+  await Promise.all([carregarArvoresPNG(), carregarExtras(), carregarV9(), carregarV10(), carregarV11(), carregarV13(), carregarV14(), carregarV15()]);
   buildAllSprites();
   initCanvas();
   UI.init();

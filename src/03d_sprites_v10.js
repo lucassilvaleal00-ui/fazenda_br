@@ -124,7 +124,7 @@ function beiraItens(b) {
 // ---------- portão da estrada aberto: cada folha na sua profundidade (não cobre o jogador) ----------
 function portaoItens(o, tx, ty, k) {
   if (o.d === 'v' && portaoAberto(o, tx, ty)) {
-    const s = V9.cerca_madeira, f = V9.folha_mad[1], hh = s.height;
+    const fer = o.m === 'ferro', s = fer ? V9.cerca_ferro : V9.cerca_madeira, f = (fer ? V9.folha_ferro : V9.folha_mad)[1], hh = s.height;
     const folha = sprite(8 + f.width, hh, c => { c.drawImage(s, 0, 0, 8, hh, 0, 0, 8, hh); c.drawImage(f, 8, hh - f.height); }, null);
     const xr = tx * 16 + 8 - folha.width;
     return [

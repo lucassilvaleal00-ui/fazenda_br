@@ -13,8 +13,8 @@ const BLOCK_GROUND = new Set([G.WATER, G.CLIFF, G.PLAT, G.FOREST]);
 
 const ROAD = { x0: 144, x1: 149 };          // estrada principal (6 quadrados de largura)
 const RIVER = { y0: 104, y1: 110 };         // rio grande
-const HOUSE = { x: 121, y: 2, w: 13, h: 9, doorX: 130, doorY: 10 }; // v12: casa 1,3x maior (13x9), porta no mesmo lugar
-const MILK = { x: 136, y: 9 };              // suporte de galões (2 quadrados de largura)
+const HOUSE = { x: 121, y: 2, w: 13, h: 9, doorX: 130, doorY: 8 }; // v15: porta na varanda (dá para andar nela) // v12: casa 1,3x maior (13x9), porta no mesmo lugar
+const MILK = { x: 140, y: 15 };             // v15: suporte de latões ao lado da porteira (3 quadrados de largura)
 const LANE_Y = 13;                          // estradinha na frente da casa (y 13 e 14)
 
 function smoothNoise(x, y, scale, seed) {
@@ -78,7 +78,7 @@ function buildMap() {
   // cercas, portões, poço, suporte de leite e placa (v9)
   cercasEPoco(objs, get);
   quintalV12(objs, null);
-  objs.set(k(MILK.x, MILK.y), { t: 'leite', n: 0 }); objs.set(k(MILK.x + 1, MILK.y), { t: 'parte', ax: MILK.x, ay: MILK.y });
+  suporteV15(objs);
 
   // mata das bordas
   const ocup = new Set();
@@ -167,7 +167,7 @@ function cercasEPoco(objs, get) {
   por(POCO.x, POCO.y, { t: 'poco' });
   for (const [dx, dy] of [[1, 0], [0, 1], [1, 1]]) por(POCO.x + dx, POCO.y + dy, { t: 'parte', ax: POCO.x, ay: POCO.y });
   // placa da estrada, do lado de dentro do portão
-  por(ROAD.x0 - 3, LANE_Y + 2, { t: 'sign', text: 'estrada' });
+  por(ROAD.x0 - 6, LANE_Y + 2, { t: 'sign', text: 'estrada' });
 }
 
 // v10: ajusta um mapa salvo da v9 sem apagar a fazenda: limpa o lugar da casa nova, muda o poço de lugar

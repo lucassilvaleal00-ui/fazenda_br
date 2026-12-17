@@ -89,7 +89,7 @@ function newGameState(name) {
   START_ITEMS.forEach(([id, n], i) => inv[i] = { id, n });
   return {
     v: 1, mapV: MAP_V, name: name || 'Fazenda Br', day: 1, year: 1, time: DAY_START, money: 500,
-    energy: MAX_ENERGY, water: MAX_WATER, weather: 'sol', tomorrow: 'sol', mes: 0, v13: true,
+    energy: MAX_ENERGY, water: MAX_WATER, weather: 'sol', tomorrow: 'sol', mes: 0, v13: true, v15: true, lenha: 0,
     inv, sel: 0, objs: m.objs, soil: new Map(),
     px: SPAWN.x, py: SPAWN.y, dir: 'down', stats: { colheitas: 0 }, autoTool: true
   };
@@ -137,6 +137,7 @@ function loadGame() {
     d.inv = d.inv.map(sl => sl && ITEMS[sl.id] ? sl : null); // itens que saíram do jogo (sementes de plantio)
     if (d.mapV === 4) { quintalV12(d.objs, d.soil); d.mapV = MAP_V; d.novidadesV12 = true; } // v12: casa maior, sem cerca no quintal
     for (const [k, o] of [...d.objs]) if (o.t === 'parte' && !d.objs.has(key(o.ax, o.ay))) d.objs.delete(k); // pedaço solto sem a peça principal
+    if (!d.v15) { migrarV15(d.objs, d.soil); d.v15 = true; d.novidadesV15 = true; } // v15: suporte de leite na porteira e cadeira na varanda
     if (d.mapV !== MAP_V) { d.objs = buildMap().objs; d.soil = new Map(); d.px = SPAWN.x; d.py = SPAWN.y; d.mapV = MAP_V; d.mapaNovo = true; }
     return d;
   } catch (e) { return null; }
@@ -150,7 +151,8 @@ function startWorld(state) {
   const m = buildMap();
   W = { ground: m.ground, get: m.get, decor: m.decor, decorSet: new Set(m.decor.map(d => d.x + ',' + d.y)), decorArv: new Set(m.decor.filter(d => !d.bush).map(d => d.x + ',' + d.y)), beira: m.beira || [], effects: [], texts: [], falling: [], shakes: new Map(), vehicles: [] };
   S = state;
-  P1.x = S.px; P1.y = S.py; P1.dir = S.dir || 'down'; P1.anim = null;
+  P1.x = S.px; P1.y = S.py; P1.dir = S.dir || 'down'; P1.anim = null; P1.sentado = false;
+  { const [tx, ty] = playerTile(); if (blocked(tx, ty)) { P1.x = SPAWN.x; P1.y = SPAWN.y; } }
   for (const [k, o] of [...S.objs]) if (o.t === 'cogumelo') S.objs.delete(k); // v14.1: cogumelos saíram do jogo
 }
 
@@ -190,7 +192,7 @@ function anchorOf(tx, ty) {
 }
 function objBlocks(o) {
   if (!o) return false;
-  if (o.t === 'portao') return false; // portão abre sozinho quando o jogador chega perto
+  if (o.t === 'portao' || o.t === 'portinha') return false; // portão abre sozinho quando o jogador chega perto
   if (o.t === 'parte') { const a = S.objs.get(key(o.ax, o.ay)); if (a && a.t === 'portao') return false; }
   if (o.t === 'tuft' || o.t === 'flor' || o.t === 'weed' || o.t === 'cogumelo') return false; // grama alta, flores e a fibra pequena: o jogador passa por cima
   if (o.t === 'tree') return o.stage >= 2;
@@ -201,7 +203,7 @@ function objBlocks(o) {
 function blocked(tx, ty) {
   if (tx < 0 || ty < 0 || tx >= MW || ty >= MH) return true;
   if (BLOCK_GROUND.has(W.get(tx, ty))) return true;
-  if (inHouse(tx, ty)) return true;
+  if (casaBloqueia(tx, ty)) return true; // v15: varanda, escada e oficina são andáveis
   if (objBlocks(S.objs.get(key(tx, ty)))) return true;
   const s = S.soil.get(key(tx, ty));
   if (s && s.crop && CROPS[s.crop.id].trellis && s.crop.days >= 1) return true;
@@ -259,6 +261,7 @@ function faceToward(tx, ty) {
 function toolUseful(tool, tx, ty) {
   [tx, ty] = anchorOf(tx, ty);
   const k = key(tx, ty), o = S.objs.get(k), s = S.soil.get(k);
+  if (o && o.jog) return tool === 'axe' || tool === 'pick';
   if (o && o.t === 'tree' && o.stage === 0) return tool === 'hoe'; // semente enterrada: só a enxada tira
   if (o && o.t === 'tree' && o.stage === 1) return true;
   if (o && o.t === 'cogumelo') return tool === 'hoe';
@@ -277,6 +280,7 @@ function useTool(repeat = false) {
   const it = selItem();
   if (!it) { HOLD.on = false; return; }
   if (it.cat !== 'ferramenta') { HOLD.on = false; if (!repeat) interact(true); return; }
+  if (S.carrega) { HOLD.on = false; if (!repeat) UI.toast('Solte o caixote primeiro (segure o dedo num lugar livre).'); return; }
   const tool = it.tool;
   const cost = TOOL_COST[tool];
   if (cost && S.energy <= 0) { HOLD.on = false; UI.toast('Você está exausto demais. Vá dormir!'); return; }
@@ -295,6 +299,7 @@ function applyTool(tool, tx, ty) {
   const o = S.objs.get(k);
   const soil = S.soil.get(k);
   const cx = tx * 16 + 8, cy = ty * 16 + 10;
+  if (o && o.jog && (tool === 'axe' || tool === 'pick')) { desfazerV15(o, tx, ty); return; } // v15: desfaz o que o jogador construiu
   // v14: a semente cai enterrada; só a enxada desenterra (e ela vai para a mochila)
   if (o && o.t === 'tree' && o.stage === 0) {
     if (tool !== 'hoe') { SFX.thud(); return; }
@@ -419,15 +424,16 @@ function interact(fromUse = false) {
   const k = key(tx, ty);
   const o = S.objs.get(k);
   const soil = S.soil.get(k);
+  if (interactV15(o, tx, ty)) return;
   if (o && o.t === 'leite') {
     const it = selItem(), sl = S.inv[S.sel];
     if (it && sl && sl.id === 'galao_leite') {
-      const cabe = Math.min(6 - (o.n || 0), sl.n);
-      if (cabe <= 0) { UI.toast('O suporte já está cheio (6 galões).'); return; }
+      const cabe = Math.min(5 - (o.n || 0), sl.n);
+      if (cabe <= 0) { UI.toast('O suporte já está cheio (5 latões).'); return; }
       o.n = (o.n || 0) + cabe; sl.n -= cabe; if (sl.n <= 0) S.inv[S.sel] = null; UI.refreshHotbar();
-      UI.toast(`Galões no suporte: ${o.n}/6. O caminhão passa às 17h.`); return;
+      UI.toast(`Latões no suporte: ${o.n}/5. O caminhão passa às 17h.`); return;
     }
-    UI.message(`Suporte de galões de leite: ${o.n || 0}/6.\nSegure um galão de leite e toque aqui para colocar.\nO caminhão do leite passa às 17h, leva os galões e paga ${ITEMS.galao_leite.price} moedas por galão.`);
+    UI.message(`Suporte de latões de leite: ${o.n || 0}/5.\nSegure um latão de leite e toque aqui para colocar.\nO caminhão do leite passa às 17h, leva os latões e paga ${ITEMS.galao_leite.price} moedas por latão.`);
     return;
   }
   // colher
@@ -460,6 +466,7 @@ function interact(fromUse = false) {
   // plantar / comer com item na mão
   const it = selItem();
   if (!it) return;
+  if (it.place) return colocarV15(tx, ty, it);
   if (it.cat === 'semente') return plantCrop(tx, ty, it);
   if (it.cat === 'semente_arvore') return plantTree(tx, ty, it);
   // coco: numa terra livre vira coqueiro; em outro lugar, é comida
@@ -623,7 +630,7 @@ function recolherLeite() {
   const o = S.objs.get(key(MILK.x, MILK.y));
   if (!o || !o.n) { if (Math.abs(P1.y / 16 - MILK.y) < 25) UI.toast('O caminhão do leite passou. O suporte estava vazio.'); return; }
   const ganho = o.n * ITEMS.galao_leite.price;
-  S.money += ganho; UI.toast(`O caminhão do leite levou ${o.n} ${o.n > 1 ? 'galões' : 'galão'}: +${ganho} moedas`);
+  S.money += ganho; UI.toast(`O caminhão do leite levou ${o.n} ${o.n > 1 ? 'latões' : 'latão'}: +${ganho} moedas`);
   o.n = 0; UI.refreshStatus(); SFX.harvest && SFX.harvest();
 }
 function atualizarVeiculos(dt) {
@@ -672,6 +679,7 @@ function update(dt) {
   }
   // movimento: joystick/teclado têm prioridade sobre o caminho tocado
   let [mx, my] = INPUT.moveVec();
+  if (P1.sentado && (mx || my)) levantarV15();
   if (mx || my) PATH = null;
   else if (PATH && !P1.anim && !UI.modalOpen()) [mx, my] = followPath(dt);
   P1.moving = !P1.anim && (mx || my) && !UI.modalOpen();
@@ -726,11 +734,12 @@ function findPath(goals) {
 }
 function hasAction(tx, ty) {
   const k = key(tx, ty);
-  return S.objs.has(k) || S.soil.has(k) || W.get(tx, ty) === G.WATER || (tx === HOUSE.doorX && ty === HOUSE.doorY);
+  return S.objs.has(k) || S.soil.has(k) || W.get(tx, ty) === G.WATER || (tx === HOUSE.doorX && ty === HOUSE.doorY) || ehLenha(tx, ty);
 }
 // toque num quadrado: perto = age; longe = anda até lá (e age se houver algo)
 function tapTile(tx, ty) {
   if (tx < 0 || ty < 0 || tx >= MW || ty >= MH) return;
+  if (P1.sentado) levantarV15();
   // toque na copa de uma árvore adulta (acima do tronco) vale como toque na árvore
   if (!S.objs.has(key(tx, ty))) for (let dy = 1; dy <= 3; dy++) { const o = S.objs.get(key(tx, ty + dy)); if (o && o.t === 'tree' && o.stage === 4) { ty += dy; break; } if (o) break; }
   const [px, py] = playerTile();
@@ -739,7 +748,7 @@ function tapTile(tx, ty) {
   const it = selItem();
   const useHere = hasAction(tx, ty) || (it && (it.cat !== 'ferramenta' || it.tool === 'hoe'));
   if (near && useHere) { PATH = null; smartAct(tx, ty); return true; }
-  const act = hasAction(tx, ty) && !(tx === px && ty === py);
+  const act = (hasAction(tx, ty) || (it && it.place)) && !(tx === px && ty === py);
   let goals;
   if (walkable(tx, ty) && !act) goals = [[tx, ty]];
   else {
@@ -754,8 +763,8 @@ function tapTile(tx, ty) {
 function followPath(dt) {
   const p = PATH;
   if (p.i >= p.steps.length) {
-    const act = p.act; PATH = null;
-    if (act) smartAct(act[0], act[1]);
+    const act = p.act, fn = p.fn; PATH = null;
+    if (fn) fn(); else if (act) smartAct(act[0], act[1]);
     return [0, 0];
   }
   const [nx, ny] = p.steps[p.i];
@@ -794,7 +803,7 @@ function smartAct(tx, ty, repeat = false) {
   const k = key(tx, ty), s = S.soil.get(k), o = S.objs.get(k);
   let it = selItem();
   const ready = s && s.crop && s.crop.days >= CROPS[s.crop.id].total;
-  const special = (tx === HOUSE.doorX && ty === HOUSE.doorY) || (o && (o.t === 'sign' || (o.t === 'ftree' && o.fruit > 0) || (o.t === 'tree' && o.stage === 4 && o.kind === 'palmeira' && o.cocos > 0) || o.t === 'quebrada' || o.t === 'cogumelo' || (o.t === 'arbusto' && o.stage >= 4 && o.frutos > 0) || (o.t === 'parte' && S.objs.get(key(o.ax, o.ay)) && S.objs.get(key(o.ax, o.ay)).t === 'quebrada')));
+  const special = (tx === HOUSE.doorX && ty === HOUSE.doorY) || (o && (o.t === 'sign' || (o.t === 'ftree' && o.fruit > 0) || (o.t === 'tree' && o.stage === 4 && o.kind === 'palmeira' && o.cocos > 0) || o.t === 'quebrada' || o.t === 'cogumelo' || (o.t === 'arbusto' && o.stage >= 4 && o.frutos > 0) || (o.t === 'parte' && S.objs.get(key(o.ax, o.ay)) && S.objs.get(key(o.ax, o.ay)).t === 'quebrada'))) || especialV15(o, tx, ty);
   if (!repeat && (ready || special)) { interact(); HOLD.on = false; return; }
   // árvore adulta: com ferramenta na mão, troca para o machado e corta; sem ferramenta, sacode
   if (!repeat && o && o.t === 'tree' && o.stage === 4 && !(it && it.cat === 'ferramenta' && S.autoTool) && !(it && it.tool === 'axe')) { interact(); return; }
@@ -804,6 +813,7 @@ function smartAct(tx, ty, repeat = false) {
     if (it.cat === 'semente' && !s && S.autoTool && tillable(tx, ty) && !o) { const h = S.inv.findIndex((sl, i) => i < HOTBAR && sl && sl.id === 'enxada'); if (h >= 0) { UI.toast('Primeiro prepare a terra com a enxada.'); } }
     interact(); return;
   }
+  if (S.carrega) { if (!repeat) UI.toast('Você está carregando o caixote. Segure o dedo num lugar livre para soltar.'); HOLD.on = false; return; }
   if (!repeat) autoTool(tx, ty);
   useTool(repeat);
 }

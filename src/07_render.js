@@ -96,6 +96,7 @@ function objSprite(o, tx, ty) {
     case 'boulder': return [SPR.boulder, X, Y];
     case 'tuft': { const im = SPR.tuftN[Math.min(4, o.n || 4)][o.v || 0]; return [im, X + 8 - (im.width >> 1), Y + 16 - im.height]; }
     case 'arbusto': { const im = o.stage >= 4 ? bushImg(0, 0, o.v) : SPR.bushStage ? SPR.bushStage[o.stage - 1] : SPR.bush; return [im, X + 8 - (im.width >> 1), Y + 16 - im.height]; }
+    case 'cogumelo': { const im = SPR.cogumelo ? SPR.cogumelo[o.c ? 1 : 0] : SPR.stump; return [im, X + 8 - (im.width >> 1), Y + 15 - im.height]; }
     case 'quebrada': { const im = SPR.quebrada || SPR.stump; return [im, X + 16 - (im.width >> 1), Y + 48 - im.height]; }
     case 'pot': return null;
     case 'poco': return [SPR.poco, X + 16 - (SPR.poco.width >> 1), Y + 33 - SPR.poco.height];
@@ -104,7 +105,10 @@ function objSprite(o, tx, ty) {
     case 'tocao': return [SPR.tocao || SPR.stump, X, Y];
     case 'tora': { const im = SPR.toraVar ? SPR.toraVar[hashTile(tx, ty) % SPR.toraVar.length] : SPR.tora || SPR.stump; return [im, X + 16 - (im.width >> 1), Y + 32 - im.height]; }
     case 'pedrao': { const im = SPR.pedrao ? SPR.pedrao[(o.v || 0) % SPR.pedrao.length] : SPR.boulder; return [im, X + 16 - (im.width >> 1), Y + 32 - im.height]; }
-    case 'leite': return [SPR.suporteN[Math.min(6, o.n || 0)], X, Y + 16 - 24];
+    case 'leite': return SPR.suporte5 ? [SPR.suporte5[Math.min(5, o.n || 0)], X, Y + 16 - 34] : [SPR.suporteN[Math.min(6, o.n || 0)], X, Y + 16 - 24];
+    case 'cadeira': return SPR.cadeira ? [SPR.cadeira, X + 1, Y - 10] : null;
+    case 'caixote': return [SPR.caixote, X + 8 - (SPR.caixote.width >> 1), Y + 16 - SPR.caixote.height];
+    case 'portinha': return [portinhaSprite(o, tx, ty), X, Y - 16];
     case 'sign': return [SPR.sign, X, Y - 16];
     case 'fence': return [cercaSprite(o, tx, ty), X, Y - 16];
     case 'tree': { if (o.stage < 4) { const im = (SPR.treeYoung[o.kind] || SPR.treeYoung.jatoba)[o.stage]; return [im, X + 8 - (im.width >> 1), Y + 16 - im.height, o.stage === 3 && im.height > 40]; } const im = treeImg(o.kind, X / 16, Y / 16); return [im, X + 8 - (im.width >> 1), Y + 16 - im.height, true]; }
@@ -194,9 +198,9 @@ function render(dt) {
     const kb = key(b.x, b.y); if (S.objs.has(kb) || S.soil.has(kb)) continue;
     list.push(beiraItens(b));
   }
-  list.push({ z: (HOUSE.y + HOUSE.h) * 16 - 1, img: SPR.house, x: HOUSE.x * 16, y: HOUSE.y * 16, house: true });
+  list.push({ z: (HOUSE.y + 7) * 16, img: SPR.house, x: HOUSE.x * 16, y: HOUSE.y * 16, house: true });
   for (const v of W.vehicles || []) list.push({ z: v.y + v.img.height, img: v.img, x: v.x, y: v.y });
-  if (UI.started) list.push({ z: P1.y, player: true });
+  if (UI.started) list.push({ z: P1.sentado ? CADEIRA.y * 16 + 16 : P1.y, player: true });
   list.sort((a, b) => a.z - b.z);
 
   const pr = { x: P1.x - 8, y: P1.y - 31, w: 16, h: 32 };
@@ -232,6 +236,9 @@ function render(dt) {
     ctx.translate(f.x * 16 + 8, f.y * 16 + 14); ctx.rotate(f.dir * p * p * 1.5);
     { const im = f.ftree ? SPR.tree[f.kind] : treeImg(f.kind, f.x, f.y); ctx.drawImage(im, -im.width / 2, -im.height + 4); } ctx.restore();
   }
+  // borboletas
+  if (typeof desenharBorboletas === 'function') desenharBorboletas(ctx);
+  desenharSetinhas(ctx);
   // sementes e cocos caindo
   if (typeof desenharCaindo === 'function') desenharCaindo(ctx);
   // poeira levantada pelos pneus
@@ -289,6 +296,7 @@ function drawRain(forca = 1) {
 
 function drawPlayer() {
   const a = P1.anim;
+  if (P1.sentado) { desenharSentado(ctx); return; }
   // sombra
   ctx.fillStyle = 'rgba(0,0,0,0.22)';
   ctx.beginPath(); ctx.ellipse(P1.x, P1.y - 1, 5, 2, 0, 0, Math.PI * 2); ctx.fill();
@@ -297,7 +305,9 @@ function drawPlayer() {
   const px = Math.round(P1.x - 8), py = Math.round(P1.y - 31);
   const toolBehind = a && a.tool && P1.dir === 'up';
   if (toolBehind) drawToolSwing(a);
+  desenharCarga(ctx, false);
   ctx.drawImage(img, px, py);
+  desenharCarga(ctx, true);
   if (a && a.tool && !toolBehind) drawToolSwing(a);
 }
 function drawToolSwing(a) {
