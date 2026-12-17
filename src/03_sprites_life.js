@@ -404,7 +404,7 @@ function buildAllSprites() {
   aplicarV11();
   aplicarV12();
   aplicarV13();
-  aplicarV14(); aplicarV15(); aplicarV18();
+  aplicarV14(); aplicarV15(); aplicarV18(); aplicarV19();
   SPR.stumpVar = {};
   for (const kind in SPR.treeVar) SPR.stumpVar[kind] = SPR.treeVar[kind].map(tocoDaArvore);
 }

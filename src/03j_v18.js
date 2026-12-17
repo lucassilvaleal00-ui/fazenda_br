@@ -9,6 +9,23 @@ function carregarV18() {
   for (const k in V18_PNG) t.push(new Promise(ok => { const im = new Image(); im.onload = () => { const [c, x] = makeCanvas(im.width, im.height); x.drawImage(im, 0, 0); V18[k] = c; ok(); }; im.onerror = () => ok(); im.src = V18_PNG[k]; }));
   return Promise.all(t);
 }
+const V19 = {};
+function carregarV19() {
+  const t = [];
+  for (const k in V19_PNG) t.push(new Promise(ok => { const im = new Image(); im.onload = () => { const [c, x] = makeCanvas(im.width, im.height); x.drawImage(im, 0, 0); V19[k] = c; ok(); }; im.onerror = () => ok(); im.src = V19_PNG[k]; }));
+  return Promise.all(t);
+}
+// v20: as 4 fases da muda vêm das peças da imagem enviada (folhinha, broto, arbusto e arvorezinha), iguais para todas as espécies;
+// o galho do mato é só o galho da esquerda da imagem, no tamanho original; o galho do corte é o graveto
+function aplicarV19() {
+  const fases = [V19.est0, V19.est1, V19.est2, V19.est3];
+  if (fases.every(Boolean)) for (const kind in SPR.treeYoung) {
+    if (!SPR.treeYoung[kind]) continue;
+    for (let i = 0; i < 4; i++) { if (kind === 'palmeira' && i >= 2) continue; SPR.treeYoung[kind][i] = fases[i]; }
+  }
+  if (V19.galho_chao) { SPR.twigVar = [V19.galho_chao]; SPR.twig = V19.galho_chao; }
+  if (V19.graveto) { SPR.graveto = V19.graveto; const [c, x] = makeCanvas(V19.graveto.width, V19.graveto.height); x.translate(c.width, 0); x.scale(-1, 1); x.drawImage(V19.graveto, 0, 0); SPR.gravetoEsp = c; }
+}
 function aplicarV18() {
   if (V18.arame) SPR.icon.arame = V18.arame;
   // fases 0 e 1 de todas as espécies = a mesma muda (a espécie só se descobre com a enxada ou quando cresce)
@@ -105,7 +122,7 @@ function espalharNoChao(tx, ty, dir, kind, sementes) {
   for (let i = 0; i < sementes; i++) solta(WILD_TREES[kind].seed, 1, false);
 }
 function chaoImg(d) {
-  if (d.g >= 0) { const v = SPR.twigVar || [SPR.twig]; return v[d.g % v.length] || SPR.twig; }
+  if (d.g >= 0) { if (SPR.graveto) return d.r < 0 && SPR.gravetoEsp ? SPR.gravetoEsp : SPR.graveto; const v = SPR.twigVar || [SPR.twig]; return v[d.g % v.length] || SPR.twig; }
   SPR.chaoIco = SPR.chaoIco || {};
   if (!SPR.chaoIco[d.id]) { const [c, x] = makeCanvas(11, 11); if (SPR.icon[d.id]) x.drawImage(SPR.icon[d.id], 0, 0, 11, 11); SPR.chaoIco[d.id] = c; }
   return SPR.chaoIco[d.id];
