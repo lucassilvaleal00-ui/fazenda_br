@@ -167,7 +167,6 @@ function cercasEPoco(objs, get) {
   por(POCO.x, POCO.y, { t: 'poco' });
   for (const [dx, dy] of [[1, 0], [0, 1], [1, 1]]) por(POCO.x + dx, POCO.y + dy, { t: 'parte', ax: POCO.x, ay: POCO.y });
   // placa da estrada, do lado de dentro do portão
-  por(ROAD.x0 - 6, LANE_Y + 2, { t: 'sign', text: 'estrada' });
 }
 
 // v10: ajusta um mapa salvo da v9 sem apagar a fazenda: limpa o lugar da casa nova, muda o poço de lugar

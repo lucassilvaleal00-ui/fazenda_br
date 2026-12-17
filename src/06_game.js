@@ -89,7 +89,7 @@ function newGameState(name) {
   START_ITEMS.forEach(([id, n], i) => inv[i] = { id, n });
   return {
     v: 1, mapV: MAP_V, name: name || 'Fazenda Br', day: 1, year: 1, time: DAY_START, money: 500,
-    energy: MAX_ENERGY, water: MAX_WATER, weather: 'sol', tomorrow: 'sol', mes: 0, v13: true, v15: true, lenha: 0,
+    energy: MAX_ENERGY, water: MAX_WATER, weather: 'sol', tomorrow: 'sol', mes: 0, v13: true, v15: true, v17: true, lenha: 0,
     inv, sel: 0, objs: m.objs, soil: new Map(),
     px: SPAWN.x, py: SPAWN.y, dir: 'down', stats: { colheitas: 0 }, autoTool: true
   };
@@ -137,6 +137,7 @@ function loadGame() {
     d.inv = d.inv.map(sl => sl && ITEMS[sl.id] ? sl : null); // itens que saíram do jogo (sementes de plantio)
     if (d.mapV === 4) { quintalV12(d.objs, d.soil); d.mapV = MAP_V; d.novidadesV12 = true; } // v12: casa maior, sem cerca no quintal
     for (const [k, o] of [...d.objs]) if (o.t === 'parte' && !d.objs.has(key(o.ax, o.ay))) d.objs.delete(k); // pedaço solto sem a peça principal
+    if (!d.v17) { migrarV17(d.objs); d.v17 = true; }
     if (!d.v15) { migrarV15(d.objs, d.soil); d.v15 = true; d.novidadesV15 = true; } // v15: suporte de leite na porteira e cadeira na varanda
     if (d.mapV !== MAP_V) { d.objs = buildMap().objs; d.soil = new Map(); d.px = SPAWN.x; d.py = SPAWN.y; d.mapV = MAP_V; d.mapaNovo = true; }
     return d;

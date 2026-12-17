@@ -82,6 +82,7 @@ const UI = {
     $('btn-hab').addEventListener('click', () => { SFX.ui(); V15UI.habilidades(); });
     $('v15-close').addEventListener('click', () => { SFX.ui(); V15UI.fechar(); });
     $('inv-sort').addEventListener('click', () => UI.sortInv());
+    $('inv-lixo').addEventListener('click', () => UI.lixo());
     $('m-continue').addEventListener('click', () => UI.closeMenu());
     $('m-zin').addEventListener('click', () => { setZoom(-1); SFX.ui(); });
     $('m-zout').addEventListener('click', () => { setZoom(1); SFX.ui(); });
@@ -101,7 +102,7 @@ const UI = {
     $('m-help').addEventListener('click', () => { UI.closeMenu(); UI.help(); });
     $('m-title').addEventListener('click', () => { UI.closeMenu(); UI.confirmTitle(); });
     $('ico-sun').src = iconURL('_sol'); $('ico-coin').src = iconURL('_moeda'); $('ico-bag').src = iconURL('_mochila');
-    $('ico-loja').src = iconURL('_loja'); $('ico-hab').src = iconURL('_habilidades');
+    $('ico-loja').src = iconURL('_loja'); $('ico-hab').src = iconURL('_habilidades'); $('ico-lixo').src = iconURL('_lixo');
   },
   refreshHotbar() {
     const slots = $('hotbar').children;
@@ -226,6 +227,18 @@ const UI = {
     box.innerHTML = `<img src="${iconURL(s.id)}"><div><b>${it.name}</b> <span class="muted">· ${cat || ''}${s.n > 1 ? ' · ' + s.n : ''}</span><br>${it.desc}${it.price ? `<br><span class="muted">Vale ${it.price} g cada</span>` : ''}${it.energy ? `<span class="muted"> · +${it.energy} energia</span>` : ''}${it.energy ? '<br><button id="inv-eat">Comer</button>' : ''}</div>`;
     const eb = $('inv-eat');
     if (eb) eb.addEventListener('click', () => { S.sel = i; UI.closeInv(); eat(it); });
+  },
+  // v17: lixeira — apaga o item escolhido (pergunta antes)
+  lixo() {
+    SFX.ui();
+    const i = S.sel, s = S.inv[i], box = $('inv-info');
+    if (!s) { box.innerHTML = '<span class="muted">Lixeira: primeiro toque no item que quer jogar fora, depois toque na lixeira.</span>'; return; }
+    const it = ITEMS[s.id];
+    box.innerHTML = `<img src="${iconURL(s.id)}"><div><b>Jogar no lixo: ${it.name}${s.n > 1 ? ' (' + s.n + ')' : ''}?</b><br><span class="muted">O item some para sempre.${it.cat === 'ferramenta' ? ' É uma ferramenta: dá para comprar outra no Comércio.' : ''}</span><br>${s.n > 1 ? '<button id="lx-1" class="perigo">Apagar 1</button> ' : ''}<button id="lx-t" class="perigo">${s.n > 1 ? 'Apagar todos' : 'Apagar'}</button> <button id="lx-n" class="sec">Cancelar</button></div>`;
+    const apaga = n => { const sl = S.inv[i]; if (!sl) return; sl.n -= n; if (sl.n <= 0) S.inv[i] = null; SFX.thud(); buzz(15); UI.toast(`${it.name} foi para o lixo.`); this.refreshHotbar(); this.drawInv(); this.invInfo(i); };
+    if ($('lx-1')) $('lx-1').addEventListener('click', () => apaga(1));
+    $('lx-t').addEventListener('click', () => apaga(s.n));
+    $('lx-n').addEventListener('click', () => { SFX.ui(); this.invInfo(i); });
   },
   sortInv() {
     const order = ['ferramenta', 'semente', 'muda', 'semente_arvore', 'cultivo', 'fruta', 'cogumelo', 'flor', 'material'];

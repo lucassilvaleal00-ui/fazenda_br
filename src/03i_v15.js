@@ -7,7 +7,8 @@ const CADEIRA = { x: 131, y: 9 };
 const LENHA = [[125, 8], [126, 8]];
 const CAIXOTE_MAX = 20, LENHA_MAX = 999;
 // quadrados da casa onde dá para andar: oficina (à esquerda), varanda e escada da frente
-const CASA_ANDA = new Set(['122,9', '123,9', '124,9', '122,10', '123,10', '124,10',
+// v17: na oficina só o piso da frente (sem atravessar a parede que divide da lenha)
+const CASA_ANDA = new Set(['123,10', '124,10',
   '125,9', '126,9', '127,9', '128,9', '129,9', '130,9', '131,9', '132,9', '129,10', '130,10', '131,10']);
 function casaBloqueia(tx, ty) { return inHouse(tx, ty) && !CASA_ANDA.has(tx + ',' + ty); }
 function ehLenha(tx, ty) { return LENHA.some(([x, y]) => x === tx && y === ty); }
@@ -74,7 +75,8 @@ function aplicarV15() {
   SPR.suporte5 = [];
   for (let n = 0; n <= 5; n++) {
     const [c, x] = makeCanvas(48, 34);
-    if (V15.suporte) { x.drawImage(V15.suporte, 0, 34 - V15.suporte.height); for (let i = 0; i < n; i++) x.drawImage(SPR.lataLeite, 1 + i * 9, 34 - V15.suporte.height - SPR.lataLeite.height + 2); }
+    // v17: só a tábua de baixo; os latões ficam em pé nela, entre os mourões
+    if (V15.suporte) { const y0 = 34 - V15.suporte.height; x.drawImage(V15.suporte, 0, y0); for (let i = 0; i < n; i++) x.drawImage(SPR.lataLeite, 3 + Math.round(i * 8.25), y0 + 18 - SPR.lataLeite.height); }
     else { x.drawImage(SPR.suporte5base, 0, 2); for (let i = 0; i < n; i++) x.drawImage(SPR.lataLeite, 1 + i * 9, 11); }
     SPR.suporte5.push(c);
   }
@@ -124,6 +126,14 @@ function aplicarV15() {
     R(c, 10, 6, 2, 2, Wd.d);
     L(c, 2, 2, 6, 6, M.l); L(c, 2, 3, 6, 7, M.d);                            // serrote
     R(c, 1, 1, 2, 2, '#c4552e');
+  });
+  // lixeira da mochila (v17)
+  SPR.icon._lixo = sprite(16, 16, c => {
+    const M = RP.metal;
+    R(c, 6, 1, 4, 2, M.d); R(c, 2, 3, 12, 2, M.base); R(c, 2, 3, 12, 1, M.ll);
+    R(c, 3, 6, 10, 9, M.base); R(c, 3, 6, 2, 9, M.l); R(c, 11, 6, 2, 9, M.d);
+    for (const x of [6, 8, 10]) R(c, x, 7, 1, 7, M.dd);
+    R(c, 3, 14, 10, 1, M.dd);
   });
   // setinha amarela de "dá para usar"
   SPR.setinha = sprite(9, 7, c => { R(c, 1, 1, 7, 2, '#ffd23a'); R(c, 2, 3, 5, 1, '#ffd23a'); R(c, 3, 4, 3, 1, '#f0b020'); P(c, 4, 5, '#e09a10'); R(c, 1, 1, 7, 1, '#fff3a0'); });
@@ -176,13 +186,14 @@ function suporteV15(objs, n = 0) {
   objs.set(k(MILK.x + 2, MILK.y), { t: 'parte', ax: MILK.x, ay: MILK.y });
   objs.set(k(CADEIRA.x, CADEIRA.y), { t: 'cadeira' });
 }
+// v17: tira a plaquinha de madeira perto da porteira
+function migrarV17(objs) { for (const [kk, o] of [...objs]) if (o.t === 'sign' && o.text === 'estrada') objs.delete(kk); }
 // jogo salvo antes da v15: tira o suporte antigo (ao lado da casa) e põe o novo na porteira
 function migrarV15(objs, soil) {
   let n = 0;
   const velhos = new Set();
   for (const [kk, o] of objs) if (o.t === 'leite') { n += o.n || 0; velhos.add(kk); }
   for (const [kk, o] of [...objs]) if (velhos.has(kk) || (o.t === 'parte' && velhos.has(key(o.ax, o.ay)))) objs.delete(kk);
-  for (const [kk, o] of [...objs]) if (o.t === 'sign' && o.text === 'estrada') { objs.delete(kk); objs.set(key(ROAD.x0 - 6, LANE_Y + 2), o); }
   suporteV15(objs, n);
   for (let dx = 0; dx < 3; dx++) soil.delete(key(MILK.x + dx, MILK.y));
   soil.delete(key(CADEIRA.x, CADEIRA.y));
