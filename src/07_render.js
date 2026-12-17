@@ -89,6 +89,7 @@ function objSprite(o, tx, ty) {
     case 'stone': { const im = SPR.stone[(o.v || 0) % SPR.stone.length]; return [im, X + 8 - (im.width >> 1), Y + 16 - im.height]; }
     case 'twig': { const im = SPR.twigVar ? SPR.twigVar[hashTile(tx, ty) % SPR.twigVar.length] : SPR.twig; return [im, X + 8 - (im.width >> 1), Y + 16 - im.height]; }
     case 'stump': case 'treestump': {
+      if (o.t === 'treestump') { const t = tocoDaArvore(o, tx, ty); if (t) return t; }
       // tocos dos tiles novos: o toco grande fica onde a árvore foi cortada; no mato, grande ou pequeno
       const im = SPR.tocoGrande ? (o.t === 'treestump' || hashTile(tx, ty) % 3 === 0 ? SPR.tocoGrande : SPR.tocoPequeno) : stumpImg(o, X / 16, Y / 16);
       return [im, X + 8 - (im.width >> 1), Y + 17 - im.height];
@@ -200,6 +201,7 @@ function render(dt) {
   }
   list.push({ z: (HOUSE.y + 7) * 16, img: SPR.house, x: HOUSE.x * 16, y: HOUSE.y * 16, house: true });
   for (const v of W.vehicles || []) list.push({ z: v.y + v.img.height, img: v.img, x: v.x, y: v.y });
+  if (S.chao && S.chao.length) list.push(...itensDoChao(x0, y0, x1, y1));
   if (UI.started) list.push({ z: P1.sentado ? CADEIRA.y * 16 + 16 : P1.y, player: true });
   list.sort((a, b) => a.z - b.z);
 
@@ -231,6 +233,7 @@ function render(dt) {
   }
   // árvores caindo
   for (const f of W.falling) {
+    if (!f.ftree && WILD_TREES[f.kind]) { desenharQueda(ctx, f); continue; } // v18: cai do meio do tronco, o toco fica
     const p = Math.min(1, f.t / 0.8);
     ctx.save(); ctx.globalAlpha = 1 - Math.max(0, (f.t - 0.7) / 0.4);
     ctx.translate(f.x * 16 + 8, f.y * 16 + 14); ctx.rotate(f.dir * p * p * 1.5);

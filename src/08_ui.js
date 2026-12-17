@@ -415,7 +415,7 @@ function loop(t) {
 }
 
 window.addEventListener('load', async () => {
-  await Promise.all([carregarArvoresPNG(), carregarExtras(), carregarV9(), carregarV10(), carregarV11(), carregarV13(), carregarV14(), carregarV15()]);
+  await Promise.all([carregarArvoresPNG(), carregarExtras(), carregarV9(), carregarV10(), carregarV11(), carregarV13(), carregarV14(), carregarV15(), carregarV18()]);
   buildAllSprites();
   initCanvas();
   UI.init();

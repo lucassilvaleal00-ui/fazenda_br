@@ -45,7 +45,7 @@ const ITEMS = {
   caixote: { name: 'Caixote de madeira', cat: 'construcao', place: 'caixote', price: 10, desc: 'Guarda até 20 itens no total, de qualquer tipo. Toque para abrir. Segure o dedo em cima para carregar; segure num lugar livre para soltar.' },
   pedra:   { name: 'Pedra', cat: 'material', price: 2, desc: 'Material de construção.' },
   fibra:   { name: 'Fibra', cat: 'material', price: 1, desc: 'Tirada do mato. Serve para trabalhos manuais.' },
-  seiva:   { name: 'Seiva', cat: 'material', price: 2, desc: 'Líquido grudento das árvores.' }
+
 };
 for (const id in ITEMS) ITEMS[id].id = id;
 

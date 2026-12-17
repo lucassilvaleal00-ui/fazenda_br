@@ -138,6 +138,9 @@ function loadGame() {
     if (d.mapV === 4) { quintalV12(d.objs, d.soil); d.mapV = MAP_V; d.novidadesV12 = true; } // v12: casa maior, sem cerca no quintal
     for (const [k, o] of [...d.objs]) if (o.t === 'parte' && !d.objs.has(key(o.ax, o.ay))) d.objs.delete(k); // pedaço solto sem a peça principal
     if (!d.v17) { migrarV17(d.objs); d.v17 = true; }
+    for (const o of d.objs.values()) if (o.t === 'caixote' && o.itens) o.itens = o.itens.filter(s => ITEMS[s.id]); // v18: seiva saiu
+    if (d.carrega && d.carrega.itens) d.carrega.itens = d.carrega.itens.filter(s => ITEMS[s.id]);
+    if (d.chao) d.chao = d.chao.filter(c => ITEMS[c.id]);
     if (!d.v15) { migrarV15(d.objs, d.soil); d.v15 = true; d.novidadesV15 = true; } // v15: suporte de leite na porteira e cadeira na varanda
     if (d.mapV !== MAP_V) { d.objs = buildMap().objs; d.soil = new Map(); d.px = SPAWN.x; d.py = SPAWN.y; d.mapV = MAP_V; d.mapaNovo = true; }
     return d;
@@ -344,7 +347,7 @@ function applyTool(tool, tx, ty) {
       }
       if (o.t === 'tocao' || o.t === 'tora') {
         o.hp = (o.hp ?? 10) - 1; burst(cx + 8, cy + 4, COL.woodL, 6); SFX.chop(); W.shakes.set(k, 0.2);
-        if (o.hp <= 0) { removeBig(tx, ty); gain('madeira', 8 + ((Math.random() * 5) | 0), tx, ty); if (Math.random() < .5) gain('seiva', 1, tx, ty); }
+        if (o.hp <= 0) { removeBig(tx, ty); gain('madeira', 8 + ((Math.random() * 5) | 0), tx, ty); }
         return;
       }
       if (o.t === 'arbusto') { // muda, pequeno, médio e grande: o grande dá 5 madeiras
@@ -359,7 +362,7 @@ function applyTool(tool, tx, ty) {
       }
       if (o.t === 'stump' || o.t === 'treestump') {
         o.hp = (o.hp || 5) - 1; burst(cx, cy, COL.woodL, 5); SFX.chop(); W.shakes.set(k, 0.2);
-        if (o.hp <= 0) { S.objs.delete(k); gain('madeira', o.t === 'stump' ? 5 : 10, tx, ty); if (Math.random() < .3) gain('seiva', 1, tx, ty); }
+        if (o.hp <= 0) { S.objs.delete(k); gain('madeira', o.t === 'stump' ? 5 : 10, tx, ty); }
         return;
       }
       if (o.t === 'tree') {
@@ -369,9 +372,8 @@ function applyTool(tool, tx, ty) {
           W.falling.push({ kind: o.kind, x: tx, y: ty, t: 0, dir: P1.x < cx ? 1 : -1 });
           S.objs.set(k, { t: 'treestump', hp: 5, kind: o.kind });
           SFX.fall();
-          gain('madeira', 40, tx, ty); // a árvore dá 40; o toco que fica dá mais 10
-          if (Math.random() < .5) gain('seiva', 1 + ((Math.random() * 2) | 0), tx, ty);
-          gain(WILD_TREES[o.kind].seed, 1 + ((Math.random() * 3) | 0) + (o.cocos || 0), tx, ty); // 1 a 3 sementes da espécie (+ os cocos do pé)
+          // v18: os galhos (40 madeiras) e as sementes caem espalhados pelo chão para o jogador catar; o toco dá mais 10
+          espalharNoChao(tx, ty, P1.x < cx ? 1 : -1, o.kind, 1 + ((Math.random() * 3) | 0) + (o.cocos || 0));
         }
         return;
       }
@@ -662,6 +664,7 @@ function atualizarVeiculos(dt) {
 function update(dt) {
   if (W && W.vehicles) atualizarVeiculos(dt);
   if (W && typeof atualizarCaindo === 'function') atualizarCaindo(dt);
+  if (W) atualizarChao(dt);
   if (W && typeof atualizarBorboletas === 'function') atualizarBorboletas(dt);
   if (exitMsgT > 0) exitMsgT -= dt;
   // animação de ferramenta
