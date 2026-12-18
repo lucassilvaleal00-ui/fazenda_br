@@ -41,7 +41,7 @@ const AVE_INFO = {
   arara_caninde: { vel: 60, foge: 56, n: 1 },
   pica_pau: { vel: 60, foge: 44, n: 1 },
   garca: { vel: 48, foge: 60, n: 1 },
-  beija_flor: { vel: 50, foge: 30, n: 2 },
+  beija_flor: { vel: 34, foge: 26, n: 2 },
   libelula: { vel: 60, foge: 22, n: 3 },
 };
 
@@ -89,7 +89,12 @@ function alvoAve(a) {
     case 'garca': { const t = sorteia(L.lago); return t ? [t[0] * 16 + 8, t[1] * 16 + 12, 'lago'] : null; }
     case 'pica_pau': { const t = sorteia(L.arvores); return t ? troncoPonto(t) : null; }
     case 'tucano': case 'arara_vermelha': case 'arara_caninde': { const t = sorteia(L.arvores); return t ? copaPonto(t) : null; }
-    case 'beija_flor': { const t = sorteia(L.flores); return t ? [t[0] * 16 + 8, t[1] * 16 - 2, 'flor'] : null; }
+    case 'beija_flor': {
+      // v22: só voos curtos, de flor em flor ali perto
+      const perto = L.flores.filter(([x, y]) => Math.hypot(x * 16 + 8 - a.x, y * 16 - a.y) < (a.x ? 64 : 140));
+      const t = sorteia(perto.length ? perto : L.flores.filter(([x, y]) => Math.hypot(x * 16 + 8 - P1.x, y * 16 - P1.y) < 140));
+      return t ? [t[0] * 16 + 8 + (Math.random() - 0.5) * 6, t[1] * 16 - 2, 'flor'] : null;
+    }
     case 'libelula': { const t = sorteia(L.beira); return t ? [t[0] * 16 + 2 + Math.random() * 12, t[1] * 16 + 2 + Math.random() * 10, 'agua'] : null; }
     default: {
       if (Math.random() < 0.3 && L.arvores.length) return copaPonto(sorteia(L.arvores));
@@ -104,7 +109,8 @@ function foraDaTela(a) {
 function novaAve(sp) {
   const a = { sp, v: sp === 'passarinho' ? (Math.random() * (AVE.passarinho || [1]).length) | 0 : 0, x: 0, y: 0, st: 'voa', t: 0, f: Math.random() * 10, dir: 1, alvo: null };
   const alvo = alvoAve(a); if (!alvo) return null;
-  if (sp === 'libelula' || sp === 'beija_flor') { a.x = alvo[0] + (Math.random() - 0.5) * 60; a.y = alvo[1] - 20 - Math.random() * 30; }
+  if (sp === 'beija_flor') { a.x = alvo[0] + (Math.random() - 0.5) * 24; a.y = alvo[1] - 6 - Math.random() * 10; }
+  else if (sp === 'libelula') { a.x = alvo[0] + (Math.random() - 0.5) * 60; a.y = alvo[1] - 20 - Math.random() * 30; }
   else { const ang = Math.random() * Math.PI * 2; a.x = P1.x + Math.cos(ang) * 300; a.y = P1.y + Math.sin(ang) * 230 - 60; }
   a.alvo = alvo; return a;
 }
@@ -124,7 +130,10 @@ function atualizarAves(dt) {
       if ((sp === 'pica_pau' || sp === 'tucano' || sp.startsWith('arara')) && L.arvores.length < 2) quer = 0;
       if (sp === 'beija_flor' && !L.flores.length) quer = 0;
       if (sp === 'libelula' && !L.beira.length) quer = 0;
-      if (sp.startsWith('arara') && Math.random() < 0.5) continue; // ora uma arara, ora a outra
+      // v22: pica-pau, tucano e araras são raros (uma arara de cada vez)
+      const raro = sp === 'pica_pau' || sp === 'tucano' || sp.startsWith('arara');
+      if (raro && Math.random() > 0.025) continue;
+      if (sp.startsWith('arara') && W.aves.some(b => b.sp.startsWith('arara'))) continue;
       if (chuvaForca() > 0 && sp !== 'garca') quer = Math.min(quer, 1);
       const tem = W.aves.filter(a => a.sp === sp).length;
       if (tem < quer && Math.random() < 0.5) { const a = novaAve(sp); if (a) W.aves.push(a); }
@@ -143,7 +152,7 @@ function atualizarAve(a, dt, ativas) {
   // foge do jogador
   if (a.st !== 'voa' && dp < inf.foge) {
     a.st = 'voa'; a.t = 0;
-    a.alvo = Math.random() < 0.4 || !ativas ? foraDaTela(a) : (alvoAve(a) || foraDaTela(a));
+    a.alvo = a.sp === 'beija_flor' && ativas ? (alvoAve(a) || foraDaTela(a)) : Math.random() < 0.4 || !ativas ? foraDaTela(a) : (alvoAve(a) || foraDaTela(a));
     if (a.sp !== 'libelula' && a.sp !== 'beija_flor') somDecolar(a);
   }
   if (a.st === 'voa') {
@@ -154,7 +163,7 @@ function atualizarAve(a, dt, ativas) {
     if (d < 3) {
       if (a.alvo[2] === 'fora') { a.morta = true; return; }
       a.x = a.alvo[0]; a.y = a.alvo[1]; a.st = (a.sp === 'libelula' || a.sp === 'beija_flor') ? 'paira' : 'pousa'; a.t = 0;
-      a.dur = a.sp === 'libelula' ? 0.8 + Math.random() * 1.5 : a.sp === 'beija_flor' ? 1.5 + Math.random() * 2.5 : 5 + Math.random() * 10;
+      a.dur = a.sp === 'libelula' ? 0.8 + Math.random() * 1.5 : a.sp === 'beija_flor' ? 3 + Math.random() * 4 : 5 + Math.random() * 10;
       return;
     }
     const passo = Math.min(d, vel * dt);
@@ -180,7 +189,8 @@ function atualizarAve(a, dt, ativas) {
   if (a.sp === 'pica_pau' && a.st === 'acao' && Math.floor(a.t * 1.2) !== a._bat) { a._bat = Math.floor(a.t * 1.2); if (a._bat % 2 === 0 && Math.hypot(a.x - P1.x, a.y - P1.y) < 260) somBicada(a); }
   if (a.t > (a.dur || 8)) {
     a.t = 0;
-    if (Math.random() < 0.25) a.alvo = foraDaTela(a); else a.alvo = alvoAve(a) || foraDaTela(a);
+    const raro = a.sp === 'pica_pau' || a.sp === 'tucano' || a.sp.startsWith('arara');
+    if (Math.random() < (raro ? 0.7 : 0.25)) a.alvo = foraDaTela(a); else a.alvo = alvoAve(a) || foraDaTela(a);
     a.st = 'voa'; somDecolar(a);
   }
 }
@@ -192,7 +202,7 @@ function quadroAve(a) {
   let img = null;
   switch (a.sp) {
     case 'passarinho': { const fr = A[a.v] || A[0]; img = voa ? fr[Math.floor(a.f * 10) % 2] : fr[2]; break; }
-    case 'beija_flor': { img = A[0]; break; }
+    case 'beija_flor': { img = A[Math.floor(a.f * 26) % A.length] || A[0]; break; } // v22: asa batendo rápido
     case 'libelula': { img = A[Math.floor(a.f * 22) % 2]; break; }
     case 'garca':
       if (voa) img = A.voo[Math.floor(a.f * 6) % A.voo.length];

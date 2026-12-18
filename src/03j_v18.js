@@ -79,7 +79,12 @@ function corteArvore(im) {
     for (let x = 0; x < c.width; x++) for (let y = 0; y < c.height; y++) { const t = (y * c.width + x) * 4; if (id.data[t + 3] > 100) { cx.fillStyle = '#d8b07a'; cx.fillRect(x, y, 1, 1); break; } }
     toco = { img: c, ox: x0, oy: cut + 1 };
   }
-  const r = { cut, tc, toco };
+  // v22: parte de baixo da copa (para pendurar a colmeia): última linha bem larga, de cima para baixo
+  let maxW = 0; const rowW = [];
+  for (let y = 0; y < h; y++) { let a = -1, b = -1; for (let x = 0; x < w; x++) if (op(x, y)) { if (a < 0) a = x; b = x; } rowW[y] = a < 0 ? 0 : b - a + 1; maxW = Math.max(maxW, rowW[y]); }
+  let copaBaixo = Math.round(h * 0.55);
+  for (let y = 0; y < base - 6; y++) if (rowW[y] >= maxW * 0.55) copaBaixo = y;
+  const r = { cut, tc, toco, copa, copaBaixo };
   _corte.set(im, r);
   return r;
 }
@@ -103,7 +108,7 @@ function desenharQueda(ctx, f) {
 }
 
 // ---------- itens no chão (galhos e sementes) ----------
-function espalharNoChao(tx, ty, dir, kind, sementes) {
+function espalharNoChao(tx, ty, dir, kind, sementes, mel = 0) {
   S.chao = S.chao || [];
   const agora = (typeof animT !== 'undefined' ? animT : 0) + 0.75;
   const solta = (id, n, galho) => {
@@ -120,6 +125,7 @@ function espalharNoChao(tx, ty, dir, kind, sementes) {
   };
   for (let i = 0; i < 8; i++) solta('madeira', 5, true);          // 8 galhos de 5 madeiras = 40
   for (let i = 0; i < sementes; i++) solta(WILD_TREES[kind].seed, 1, false);
+  for (let i = 0; i < mel; i++) solta('mel', 1, false); // v22: mel da colmeia
 }
 function chaoImg(d) {
   if (d.g >= 0) { if (SPR.graveto) return d.r < 0 && SPR.gravetoEsp ? SPR.gravetoEsp : SPR.graveto; const v = SPR.twigVar || [SPR.twig]; return v[d.g % v.length] || SPR.twig; }

@@ -382,6 +382,7 @@ function startPlaying(state) {
   document.body.classList.add('playing');
   UI.refreshHotbar(); UI.refreshStatus();
   if (state.cercasNovas) { state.cercasNovas = false; setTimeout(() => UI.toast('Novidades: cercas novas, portões que abrem sozinhos e um poço ao lado da casa.'), 600); }
+  if (state.novidadesV22) { state.novidadesV22 = false; setTimeout(() => UI.toast('Novidade: colmeias em algumas árvores! Cuidado com as abelhas.'), 1500); }
   if (state.novidadesV15) { state.novidadesV15 = false; setTimeout(() => UI.dialog('<div class="big">Novidades na fazenda!</div>Comércio e Habilidades (botões embaixo do relógio): compre arame e faça cercas, portões e caixotes. O suporte de leite foi para a porteira e agora leva 5 latões. Dá para andar na varanda e na oficina, sentar na cadeira e guardar até 999 madeiras na lenha ao lado da casa.', [['Vamos lá!']]), 800); }
   if (state.novidadesV13) { state.novidadesV13 = false; setTimeout(() => UI.toast('Novidades: amoras nos arbustos (toque para colher), poço novo, carros maiores com faróis à noite. As sementes de plantio saíram do jogo.'), 1400); }
   if (state.novidadesV12) { state.novidadesV12 = false; setTimeout(() => UI.toast('Novidades: casa maior, quintal com árvores, chuva com relâmpago e calendário (toque no painel do clima).'), 900); }
@@ -415,7 +416,7 @@ function loop(t) {
 }
 
 window.addEventListener('load', async () => {
-  await Promise.all([carregarArvoresPNG(), carregarExtras(), carregarV9(), carregarV10(), carregarV11(), carregarV13(), carregarV14(), carregarV15(), carregarV18(), carregarV19(), carregarV21()]);
+  await Promise.all([carregarArvoresPNG(), carregarExtras(), carregarV9(), carregarV10(), carregarV11(), carregarV13(), carregarV14(), carregarV15(), carregarV18(), carregarV19(), carregarV21(), carregarV22()]);
   buildAllSprites();
   initCanvas();
   UI.init();

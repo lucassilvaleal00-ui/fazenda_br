@@ -220,7 +220,7 @@ const LOJA = {
   'Ferramentas': [['enxada', 200], ['regador', 200], ['machado', 300], ['picareta', 300], ['foice', 150]],
   'Sementes': [['sem_brauna', 20], ['sem_angico', 20], ['sem_craibeira', 20], ['sem_jurema', 20], ['sem_mogno', 30], ['sem_seringueira', 25]],
   'Mudas': [['muda_jabuticabeira', 300], ['muda_cajueiro', 300]],
-  'Fazenda': [['rolo_arame', 250]],
+  'Fazenda': [['rolo_arame', 250], ['roupa_apicultor', 400]],
   'Animais': [['galao_leite', 300]],
 };
 const LOJA_ESPECIAL = { rolo_arame: { name: 'Rolo de arame liso', icon: 'arame', vem: ['arame', 20], desc: 'Um rolo com 20 linhas de arame liso. Cada linha, com 1 madeira, faz 1 cerca de arame (veja em Habilidades).' } };
@@ -436,7 +436,7 @@ function especialV15(o, tx, ty) { return ehLenha(tx, ty) || (o && (o.t === 'cade
 // ---------- desenho: jogador sentado, caixote nas mãos, setinhas ----------
 function desenharSentado(ctx) {
   // senta: o corpo vai até os joelhos e a frente do assento e os pés da cadeira ficam na frente
-  const img = SPR.player.down[0], cx = CADEIRA.x * 16 + 1, cy = CADEIRA.y * 16 - 10;
+  const img = (vestido() && SPR.playerApi ? SPR.playerApi : SPR.player).down[0], cx = CADEIRA.x * 16 + 1, cy = CADEIRA.y * 16 - 10;
   // v16: tronco no assento e as canelas com os pés pendurados na frente (joelhos dobrados)
   ctx.drawImage(img, 0, 0, 16, 22, cx + 3, cy - 8, 16, 22);
   ctx.drawImage(img, 0, 25, 16, 7, cx + 3, cy + 13, 16, 7);

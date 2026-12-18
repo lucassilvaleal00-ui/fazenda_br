@@ -183,6 +183,7 @@ function render(dt) {
       if ((o.t === 'tuft' || o.t === 'flor') && SPR.capimAlto) { list.push(...matoItens(o, x, y, k)); continue; }
       if (o.t === 'portao' && SPR.cercaOk) { list.push(...portaoItens(o, x, y, k)); continue; }
       const sp = objSprite(o, x, y);
+      if (o.colmeia && o.t === 'tree' && o.stage >= 4) { const h = colmeiaSprite(o, x, y); if (h) list.push({ z: y * 16 + 15.5, img: h[0], x: h[1], y: h[2] }); } // v22
       if (sp) list.push({ z: y * 16 + 15 + (o.t === 'tuft' ? -8 : 0) + (o.t === 'tocao' || o.t === 'tora' || o.t === 'pedrao' || o.t === 'poco' ? 16 : o.t === 'quebrada' ? 32 : 0) + 0, img: sp[0], x: sp[1], y: sp[2], big: sp[3], k, o, tx: x, ty: y });
     }
     const s = S.soil.get(k);
@@ -243,6 +244,7 @@ function render(dt) {
   // borboletas
   if (typeof desenharBorboletas === 'function') desenharBorboletas(ctx);
   desenharAves(ctx);
+  desenharAbelhas(ctx);
   desenharSetinhas(ctx);
   // sementes e cocos caindo
   if (typeof desenharCaindo === 'function') desenharCaindo(ctx);
@@ -306,7 +308,7 @@ function drawPlayer() {
   ctx.fillStyle = 'rgba(0,0,0,0.22)';
   ctx.beginPath(); ctx.ellipse(P1.x, P1.y - 1, 5, 2, 0, 0, Math.PI * 2); ctx.fill();
   const frame = a ? (a.t < a.dur * .5 ? 1 : 0) : P1.frame;
-  const img = SPR.player[P1.dir][frame];
+  const img = (vestido() && SPR.playerApi ? SPR.playerApi : SPR.player)[P1.dir][frame];
   const px = Math.round(P1.x - 8), py = Math.round(P1.y - 31);
   const toolBehind = a && a.tool && P1.dir === 'up';
   if (toolBehind) drawToolSwing(a);

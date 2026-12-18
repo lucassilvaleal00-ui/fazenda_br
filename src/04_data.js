@@ -31,6 +31,8 @@ const ITEMS = {
   sem_jurema:      { name: 'Semente de Jurema', cat: 'semente_arvore', tree: 'jurema', price: 5, desc: 'Árvore pequena e resistente, de folhas miúdas. Cresce muito rápido.' },
   sem_mogno:       { name: 'Semente de Mogno-brasileiro', cat: 'semente_arvore', tree: 'mogno', price: 5, desc: 'Árvore grande de copa larga e tronco avermelhado. Cresce bem devagar.' },
   sem_seringueira: { name: 'Semente de Seringueira', cat: 'semente_arvore', tree: 'seringueira', price: 5, desc: 'Árvore alta de tronco cinza-claro. Crescimento médio.' },
+  mel:             { name: 'Mel', cat: 'fruta', price: 120, energy: 35, desc: 'Mel da colmeia. Dá muita energia.' },
+  roupa_apicultor: { name: 'Roupa de apicultor', cat: 'roupa', price: 400, desc: 'Macacão, luvas e chapéu com véu. Selecione e toque em Usar para vestir ou tirar. Com ela as abelhas não te ferem.' },
   amora:           { name: 'Amora', cat: 'fruta', price: 25, energy: 8, desc: 'Amora vermelha, colhida do arbusto de amora. Dá de novo depois de uns dias.' },
   amora_roxa:      { name: 'Amora roxa', cat: 'fruta', price: 35, energy: 10, desc: 'Amora roxa, mais doce, colhida do arbusto de amora roxa.' },
   coco:            { name: 'Coco', cat: 'fruta', tree: 'palmeira', price: 40, energy: 20, desc: 'Cai do coqueiro na primavera e no verão. Coma para ganhar energia, ou toque com ele numa terra livre para plantar um coqueiro.' },

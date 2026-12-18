@@ -85,11 +85,12 @@ function arvoreAdultaPerto(k) {
 
 function newGameState(name) {
   const m = buildMap();
+  colmeiasIniciais(m.objs); // v22
   const inv = new Array(INV_SIZE).fill(null);
   START_ITEMS.forEach(([id, n], i) => inv[i] = { id, n });
   return {
     v: 1, mapV: MAP_V, name: name || 'Fazenda Br', day: 1, year: 1, time: DAY_START, money: 500,
-    energy: MAX_ENERGY, water: MAX_WATER, weather: 'sol', tomorrow: 'sol', mes: 0, v13: true, v15: true, v17: true, lenha: 0,
+    energy: MAX_ENERGY, water: MAX_WATER, weather: 'sol', tomorrow: 'sol', mes: 0, v13: true, v15: true, v17: true, v22: true, lenha: 0,
     inv, sel: 0, objs: m.objs, soil: new Map(),
     px: SPAWN.x, py: SPAWN.y, dir: 'down', stats: { colheitas: 0 }, autoTool: true
   };
@@ -138,6 +139,7 @@ function loadGame() {
     if (d.mapV === 4) { quintalV12(d.objs, d.soil); d.mapV = MAP_V; d.novidadesV12 = true; } // v12: casa maior, sem cerca no quintal
     for (const [k, o] of [...d.objs]) if (o.t === 'parte' && !d.objs.has(key(o.ax, o.ay))) d.objs.delete(k); // pedaço solto sem a peça principal
     if (!d.v17) { migrarV17(d.objs); d.v17 = true; }
+    if (!d.v22) { colmeiasIniciais(d.objs); d.v22 = true; d.novidadesV22 = true; }
     for (const o of d.objs.values()) if (o.t === 'caixote' && o.itens) o.itens = o.itens.filter(s => ITEMS[s.id]); // v18: seiva saiu
     if (d.carrega && d.carrega.itens) d.carrega.itens = d.carrega.itens.filter(s => ITEMS[s.id]);
     if (d.chao) d.chao = d.chao.filter(c => ITEMS[c.id]);
@@ -304,7 +306,8 @@ function applyTool(tool, tx, ty) {
   const o = S.objs.get(k);
   const soil = S.soil.get(k);
   const cx = tx * 16 + 8, cy = ty * 16 + 10;
-  if (o && o.jog && (tool === 'axe' || tool === 'pick')) { desfazerV15(o, tx, ty); return; } // v15: desfaz o que o jogador construiu
+  if (o && o.jog && (tool === 'axe' || tool === 'pick')) { desfazerV15(o, tx, ty); return; }
+  if (o && o.t === 'tree' && o.colmeia && tool === 'axe') abelhasAtacam(o, tx, ty); // v22 // v15: desfaz o que o jogador construiu
   // v14: a semente cai enterrada; só a enxada desenterra (e ela vai para a mochila)
   if (o && o.t === 'tree' && o.stage === 0) {
     if (tool !== 'hoe') { SFX.thud(); return; }
@@ -374,7 +377,8 @@ function applyTool(tool, tx, ty) {
           S.objs.set(k, { t: 'treestump', hp: 5, kind: o.kind });
           SFX.fall();
           // v18: os galhos (40 madeiras) e as sementes caem espalhados pelo chão para o jogador catar; o toco dá mais 10
-          espalharNoChao(tx, ty, P1.x < cx ? 1 : -1, o.kind, 1 + ((Math.random() * 3) | 0) + (o.cocos || 0));
+          espalharNoChao(tx, ty, P1.x < cx ? 1 : -1, o.kind, 1 + ((Math.random() * 3) | 0) + (o.cocos || 0), o.colmeia ? 2 + ((Math.random() * 3) | 0) : 0);
+          if (o.colmeia) UI.toast('A colmeia caiu! Cate o mel no chão.');
         }
         return;
       }
@@ -428,6 +432,7 @@ function interact(fromUse = false) {
   const k = key(tx, ty);
   const o = S.objs.get(k);
   const soil = S.soil.get(k);
+  { const i0 = selItem(); if (i0 && i0.cat === 'roupa') { vestirApicultor(); return; } } // v22
   if (interactV15(o, tx, ty)) return;
   if (o && o.t === 'leite') {
     const it = selItem(), sl = S.inv[S.sel];
@@ -574,7 +579,7 @@ function newDay() {
       // a semente fica pelo menos 2 noites no chão; a árvore média, pelo menos 2 noites antes de virar adulta
       o.d = (o.d || 0) + 1;
       const minimo = [2, 1, 1, 2][o.stage] || 0;
-      if (o.stage < 4 && o.d >= minimo && Math.random() < cresce && !(o.stage === 3 && arvoreAdultaPerto(k))) { o.stage++; o.d = 0; if (o.stage === 4) o.hp = 10; }
+      if (o.stage < 4 && o.d >= minimo && Math.random() < cresce && !(o.stage === 3 && arvoreAdultaPerto(k))) { o.stage++; o.d = 0; if (o.stage === 4) { o.hp = 10; if (o.kind !== 'palmeira' && Math.random() < 0.05) o.colmeia = true; } }
       else if (o.stage === 4 && o.kind === 'palmeira') { if ((o.cocos || 0) < 4 && Math.random() < 0.6) o.cocos = (o.cocos || 0) + 1; } // primavera e verão: até 4 cocos
       else if (o.stage === 4 && !o.seed && Math.random() < 0.5) o.seed = true; // sacudir a árvore dá a semente
     } else if (o.t === 'arbusto') {
@@ -667,6 +672,7 @@ function update(dt) {
   if (W && typeof atualizarCaindo === 'function') atualizarCaindo(dt);
   if (W) atualizarChao(dt);
   if (W) atualizarAves(dt);
+  if (W) atualizarAbelhas(dt);
   if (W && typeof atualizarBorboletas === 'function') atualizarBorboletas(dt);
   if (exitMsgT > 0) exitMsgT -= dt;
   // animação de ferramenta
