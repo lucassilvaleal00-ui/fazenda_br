@@ -135,6 +135,13 @@ function aplicarV15() {
     for (const x of [6, 8, 10]) R(c, x, 7, 1, 7, M.dd);
     R(c, 3, 14, 10, 1, M.dd);
   });
+  // lâmpada (habilidades, v21)
+  SPR.icon._lampada = sprite(16, 16, c => {
+    E(c, 8, 6, 4.6, 4.8, '#ffd23a'); E(c, 8, 6, 3.4, 3.6, '#ffe680'); R(c, 6, 3, 2, 2, '#fff8d0'); P(c, 5, 5, '#fff8d0');
+    R(c, 6, 10, 4, 1, '#f0b020'); R(c, 6, 11, 4, 1, '#9aa3ad'); R(c, 6, 12, 4, 1, '#6d7680'); R(c, 6, 13, 4, 1, '#9aa3ad'); R(c, 7, 14, 2, 1, '#3f464e');
+    P(c, 8, 7, '#e09a10'); P(c, 7, 8, '#e09a10'); P(c, 9, 8, '#e09a10');
+    for (const [x, y] of [[1, 6], [14, 6], [3, 1], [13, 1], [8, 0]]) P(c, x, y, '#ffd23a');
+  });
   // setinha amarela de "dá para usar"
   SPR.setinha = sprite(9, 7, c => { R(c, 1, 1, 7, 2, '#ffd23a'); R(c, 2, 3, 5, 1, '#ffd23a'); R(c, 3, 4, 3, 1, '#f0b020'); P(c, 4, 5, '#e09a10'); R(c, 1, 1, 7, 1, '#fff3a0'); });
 }
@@ -346,6 +353,8 @@ function lugarLivre(tx, ty, paraCaixote = false) {
   if (o && !['tuft', 'flor', 'weed'].includes(o.t)) return false;
   const s = S.soil.get(key(tx, ty)); if (s && s.crop) return false;
   const [px, py] = playerTile(); if (px === tx && py === ty) return false;
+  // v21: nem encostado no corpo do jogador (senão ele fica preso)
+  if (P1.x + 6 > tx * 16 && P1.x - 6 < tx * 16 + 16 && P1.y + 1 > ty * 16 && P1.y - 6 < ty * 16 + 16) return false;
   return true;
 }
 function colocarV15(tx, ty, it) {

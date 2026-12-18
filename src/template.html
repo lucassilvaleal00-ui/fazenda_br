@@ -59,11 +59,19 @@ button:focus-visible { outline: 3px solid #ffd23f; outline-offset: 2px; }
 .meter { height: 10px; background: #3a2413; border-radius: 2px; overflow: hidden; }
 .meter i { display: block; height: 100%; width: 100%; transition: width .2s; }
 #water-fill { background: #3d9be0; }
+/* v21: relógio menor e atalhos só com o ícone */
+#clock { min-width: 0; width: 132px; padding: 4px 7px 5px; font-size: 17px; }
+#clock img { width: 16px; height: 16px; }
+#c-time { font-size: 23px; }
+#clock .row2 { margin-top: 2px; padding-top: 2px; }
+#clock .meters { margin-top: 3px; font-size: 13px; gap: 2px 4px; }
+#clock .meter { height: 7px; }
 /* v15: atalhos de comércio e habilidades embaixo do relógio */
 #righttop { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; }
 #atalhos { display: flex; gap: 6px; }
 .atalho { width: 81px; min-height: 0; padding: 4px 2px 3px; font-size: 16px; line-height: 1; background: #a5602c; border-color: var(--wood); box-shadow: inset 0 0 0 2px #c97a42, 0 3px 0 rgba(0,0,0,.35); display: flex; flex-direction: column; align-items: center; gap: 2px; }
 .atalho img { width: 30px; height: 30px; image-rendering: pixelated; }
+.atalho { width: 44px; height: 44px; padding: 0; justify-content: center; }
 </style>
 <div id="topbar" class="hud">
   <div id="lefttop"><button id="btn-menu" aria-label="Menu">☰</button><button id="z-in" class="zbtn" aria-label="Aproximar">+</button><button id="z-out" class="zbtn" aria-label="Afastar">−</button></div>
@@ -72,7 +80,7 @@ button:focus-visible { outline: 3px solid #ffd23f; outline-offset: 2px; }
     <div class="row row2"><span id="c-season">Primavera</span><span><img id="ico-coin" alt="" style="vertical-align:-4px"> <span id="c-money">500</span></span></div>
     <div class="meters"><span>E</span><div class="meter" id="energy"><i id="energy-fill"></i></div><span>A</span><div class="meter" id="water"><i id="water-fill"></i></div></div>
   </div>
-  <div id="atalhos"><button id="btn-loja" class="atalho" aria-label="Comércio"><img id="ico-loja" alt="">Comércio</button><button id="btn-hab" class="atalho" aria-label="Habilidades"><img id="ico-hab" alt="">Habilidades</button></div>
+  <div id="atalhos"><button id="btn-loja" class="atalho" aria-label="Comércio" title="Comércio"><img id="ico-loja" alt=""></button><button id="btn-hab" class="atalho" aria-label="Habilidades" title="Habilidades"><img id="ico-hab" alt=""></button></div>
   </div>
 </div>
 

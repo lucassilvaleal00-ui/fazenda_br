@@ -68,7 +68,7 @@ function nascerCogumelos(n) {
 function atualizarBorboletas(dt) {
   if (!BORB.length || !W) return;
   W.borb = W.borb || [];
-  const dia = S.time >= 7 * 60 && S.time < 18 * 60 && chuvaForca() === 0;
+  const dia = S.time >= 7 * 60 && S.time < 18.5 * 60 && chuvaForca() === 0; // v21: tudo para às 18h30
   if (!dia) { W.borb = W.borb.filter(b => (b.y -= 30 * dt, b.x += 10 * dt, (b.fora = (b.fora || 0) + dt) < 3)); return; }
   while (W.borb.length < 7) {
     const a = Math.random() * Math.PI * 2, r = 90 + Math.random() * 120;

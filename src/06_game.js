@@ -230,8 +230,9 @@ function movePlayer(dx, dy, dt) {
     }
     return true;
   };
+  const preso = !free(P1.x, P1.y); // v21: se algo foi posto em cima do jogador, ele consegue sair
   const tryAxis = (nx, ny) => {
-    if (free(nx, ny)) { P1.x = nx; P1.y = ny; return true; }
+    if (preso || free(nx, ny)) { P1.x = nx; P1.y = ny; return true; }
     return false;
   };
   const okX = tryAxis(P1.x + vx, P1.y);
@@ -665,6 +666,7 @@ function update(dt) {
   if (W && W.vehicles) atualizarVeiculos(dt);
   if (W && typeof atualizarCaindo === 'function') atualizarCaindo(dt);
   if (W) atualizarChao(dt);
+  if (W) atualizarAves(dt);
   if (W && typeof atualizarBorboletas === 'function') atualizarBorboletas(dt);
   if (exitMsgT > 0) exitMsgT -= dt;
   // animação de ferramenta
@@ -797,7 +799,7 @@ function autoTool(tx, ty) {
   } else if (W.get(tx, ty) === G.WATER) want = 'can';
   else if (s) { if (!s.wet && (s.crop || (it && it.tool === 'hoe'))) want = 'can'; }
   if (!want || (it && it.tool === want)) return;
-  const idx = S.inv.findIndex((sl, i) => i < HOTBAR && sl && ITEMS[sl.id].tool === want);
+  const idx = S.inv.findIndex((sl, i) => sl && ITEMS[sl.id].tool === want);
   if (idx >= 0) { S.sel = idx; UI.refreshHotbar(); }
 }
 // ação inteligente: colhe, abre, planta ou usa a ferramenta certa

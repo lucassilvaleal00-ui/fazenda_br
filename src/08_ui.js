@@ -72,7 +72,7 @@ const UI = {
       R(c, 4, 9, 8, 4, RP.terracota.base); R(c, 4, 9, 8, 1, RP.terracota.l); R(c, 7, 10, 2, 2, RP.yellow.base);
     });
     const hb = $('hotbar');
-    for (let i = 0; i < HOTBAR; i++) hb.appendChild(makeSlot(i, i => { S.sel = i; SFX.ui(); buzz(8); UI.refreshHotbar(); }));
+    for (let i = 0; i < INV_SIZE; i++) hb.appendChild(makeSlot(i, i => { S.sel = i; SFX.ui(); buzz(8); UI.refreshHotbar(); })); // v21: a barra mostra todos os itens da mochila
     // v14: um espaço extra na barra mostra o item escolhido na mochila quando ele não está entre os 12 primeiros
     { const ex = makeSlot(-1, () => {}); ex.id = 'hot-extra'; ex.style.display = 'none'; hb.appendChild(ex); }
     $('btn-menu').addEventListener('click', () => UI.openMenu());
@@ -102,12 +102,12 @@ const UI = {
     $('m-help').addEventListener('click', () => { UI.closeMenu(); UI.help(); });
     $('m-title').addEventListener('click', () => { UI.closeMenu(); UI.confirmTitle(); });
     $('ico-sun').src = iconURL('_sol'); $('ico-coin').src = iconURL('_moeda'); $('ico-bag').src = iconURL('_mochila');
-    $('ico-loja').src = iconURL('_loja'); $('ico-hab').src = iconURL('_habilidades'); $('ico-lixo').src = iconURL('_lixo');
+    $('ico-loja').src = iconURL('_loja'); $('ico-hab').src = iconURL('_lampada'); $('ico-lixo').src = iconURL('_lixo');
   },
   refreshHotbar() {
     const slots = $('hotbar').children;
-    for (let i = 0; i < HOTBAR; i++) { paintSlot(slots[i], S.inv[i]); slots[i].classList.toggle('sel', i === S.sel); }
-    { const ex = $('hot-extra'); if (ex) { const fora = S.sel >= HOTBAR && S.inv[S.sel]; ex.style.display = fora ? '' : 'none'; if (fora) { paintSlot(ex, S.inv[S.sel]); ex.classList.add('sel'); } } }
+    for (let i = 0; i < INV_SIZE; i++) { paintSlot(slots[i], S.inv[i]); slots[i].classList.toggle('sel', i === S.sel); slots[i].style.display = S.inv[i] ? '' : 'none'; }
+    { const ex = $('hot-extra'); if (ex) ex.style.display = 'none'; }
     const it = selItem();
     $('selname').textContent = it ? it.name : '';
     const sel = slots[S.sel]; if (sel && sel.scrollIntoView) sel.scrollIntoView({ block: 'nearest', inline: 'nearest' });
@@ -335,7 +335,7 @@ const INPUT = {
       if (!UI.started || UI.modal) return;
       e.preventDefault();
       if (e.ctrlKey || e.shiftKey) { setZoom(e.deltaY > 0 ? 1 : -1); return; } // Ctrl + rodinha = zoom
-      S.sel = (S.sel + (e.deltaY > 0 ? 1 : HOTBAR - 1)) % HOTBAR; UI.refreshHotbar();
+      { const cheios = S.inv.map((s, i) => s ? i : -1).filter(i => i >= 0); if (cheios.length) { const p = cheios.indexOf(S.sel); S.sel = cheios[((p < 0 ? 0 : p) + (e.deltaY > 0 ? 1 : cheios.length - 1)) % cheios.length]; } } UI.refreshHotbar();
     }, { passive: false });
     document.addEventListener('contextmenu', e => e.preventDefault());
     document.addEventListener('gesturestart', e => e.preventDefault());
@@ -415,7 +415,7 @@ function loop(t) {
 }
 
 window.addEventListener('load', async () => {
-  await Promise.all([carregarArvoresPNG(), carregarExtras(), carregarV9(), carregarV10(), carregarV11(), carregarV13(), carregarV14(), carregarV15(), carregarV18(), carregarV19()]);
+  await Promise.all([carregarArvoresPNG(), carregarExtras(), carregarV9(), carregarV10(), carregarV11(), carregarV13(), carregarV14(), carregarV15(), carregarV18(), carregarV19(), carregarV21()]);
   buildAllSprites();
   initCanvas();
   UI.init();

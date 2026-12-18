@@ -202,6 +202,7 @@ function render(dt) {
   list.push({ z: (HOUSE.y + 7) * 16, img: SPR.house, x: HOUSE.x * 16, y: HOUSE.y * 16, house: true });
   for (const v of W.vehicles || []) list.push({ z: v.y + v.img.height, img: v.img, x: v.x, y: v.y });
   if (S.chao && S.chao.length) list.push(...itensDoChao(x0, y0, x1, y1));
+  if (W.aves && W.aves.length) list.push(...avesNoMundo());
   if (UI.started) list.push({ z: P1.sentado ? CADEIRA.y * 16 + 16 : P1.y, player: true });
   list.sort((a, b) => a.z - b.z);
 
@@ -241,6 +242,7 @@ function render(dt) {
   }
   // borboletas
   if (typeof desenharBorboletas === 'function') desenharBorboletas(ctx);
+  desenharAves(ctx);
   desenharSetinhas(ctx);
   // sementes e cocos caindo
   if (typeof desenharCaindo === 'function') desenharCaindo(ctx);
