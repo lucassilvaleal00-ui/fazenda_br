@@ -126,6 +126,7 @@ function espalharNoChao(tx, ty, dir, kind, sementes, mel = 0) {
   for (let i = 0; i < 8; i++) solta('madeira', 5, true);          // 8 galhos de 5 madeiras = 40
   for (let i = 0; i < sementes; i++) solta(WILD_TREES[kind].seed, 1, false);
   for (let i = 0; i < mel; i++) solta('mel', 1, false); // v22: mel da colmeia
+  if (mel > 0) solta('abelha_rainha', 1, false); // v23: a abelha rainha também cai
 }
 function chaoImg(d) {
   if (d.g >= 0) { if (SPR.graveto) return d.r < 0 && SPR.gravetoEsp ? SPR.gravetoEsp : SPR.graveto; const v = SPR.twigVar || [SPR.twig]; return v[d.g % v.length] || SPR.twig; }

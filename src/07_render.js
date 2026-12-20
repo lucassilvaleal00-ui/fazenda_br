@@ -108,6 +108,7 @@ function objSprite(o, tx, ty) {
     case 'pedrao': { const im = SPR.pedrao ? SPR.pedrao[(o.v || 0) % SPR.pedrao.length] : SPR.boulder; return [im, X + 16 - (im.width >> 1), Y + 32 - im.height]; }
     case 'leite': return SPR.suporte5 ? [SPR.suporte5[Math.min(5, o.n || 0)], X, Y + 16 - 34] : [SPR.suporteN[Math.min(6, o.n || 0)], X, Y + 16 - 24];
     case 'cadeira': return SPR.cadeira ? [SPR.cadeira, X + 1, Y - 10] : null;
+    case 'caixa_abelhas': return caixaSprite(o, tx, ty);
     case 'caixote': return [SPR.caixote, X + 8 - (SPR.caixote.width >> 1), Y + 16 - SPR.caixote.height];
     case 'portinha': return [portinhaSprite(o, tx, ty), X, Y - 16];
     case 'sign': return [SPR.sign, X, Y - 16];
@@ -245,6 +246,7 @@ function render(dt) {
   if (typeof desenharBorboletas === 'function') desenharBorboletas(ctx);
   desenharAves(ctx);
   desenharAbelhas(ctx);
+  desenharMelPronto(ctx);
   desenharSetinhas(ctx);
   // sementes e cocos caindo
   if (typeof desenharCaindo === 'function') desenharCaindo(ctx);

@@ -80,7 +80,7 @@ button:focus-visible { outline: 3px solid #ffd23f; outline-offset: 2px; }
     <div class="row row2"><span id="c-season">Primavera</span><span><img id="ico-coin" alt="" style="vertical-align:-4px"> <span id="c-money">500</span></span></div>
     <div class="meters"><span>E</span><div class="meter" id="energy"><i id="energy-fill"></i></div><span>A</span><div class="meter" id="water"><i id="water-fill"></i></div></div>
   </div>
-  <div id="atalhos"><button id="btn-loja" class="atalho" aria-label="Comércio" title="Comércio"><img id="ico-loja" alt=""></button><button id="btn-hab" class="atalho" aria-label="Habilidades" title="Habilidades"><img id="ico-hab" alt=""></button></div>
+  <div id="atalhos"><button id="btn-loja" class="atalho" aria-label="Comércio" title="Comércio"><img id="ico-loja" alt=""></button><button id="btn-hab" class="atalho" aria-label="Habilidades" title="Habilidades"><img id="ico-hab" alt=""></button><button id="btn-cat" class="atalho" aria-label="Catálogo" title="Catálogo"><img id="ico-cat" alt=""></button></div>
   </div>
 </div>
 
@@ -219,6 +219,13 @@ table.help td:first-child { color: #7a2e12; white-space: nowrap; }
 .v15-lenha { display: flex; gap: 10px; align-items: center; background: var(--paper2); padding: 8px; border-radius: 4px; margin-bottom: 8px; }
 .v15-lenha img { width: 48px; height: 48px; image-rendering: pixelated; }
 .v15-bts { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 6px; }
+.v23-cat { display: flex; gap: 8px; align-items: flex-start; background: var(--paper2); border-radius: 5px; padding: 6px; margin-bottom: 6px; font-size: 18px; line-height: 1.1; }
+.v23-thumb { flex: none; width: 64px; height: 76px; display: flex; align-items: flex-end; justify-content: center; position: relative; }
+.v23-thumb img { max-width: 64px; max-height: 76px; image-rendering: pixelated; }
+.v23-thumb .v23-fruto { position: absolute; right: 0; bottom: 0; width: 22px; height: 22px; }
+.v23-ctx { flex: 1; }
+.v23-num { color: #2e6b1e; }
+.v23-lista { max-height: 62vh; overflow-y: auto; }
 </style>
 
 <div id="dialog" class="modal"><div class="panel"><div id="dlg-text"></div><div id="dlg-btns"></div></div></div>

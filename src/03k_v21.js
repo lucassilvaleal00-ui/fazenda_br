@@ -77,6 +77,24 @@ function copaPonto([x, y, o]) {
   const im = treeImg(o.kind, x, y); if (!im) return null;
   return [x * 16 + 8 + (Math.random() - 0.5) * im.width * 0.5, y * 16 + 16 - im.height * (0.55 + Math.random() * 0.2), 'copa'];
 }
+// v23: araras (e tucano) pousam no meio da copa; o bando fica lado a lado
+function meioCopa([x, y, o], i = 0, n = 1) {
+  const im = treeImg(o.kind, x, y); if (!im || !im.getContext) return null;
+  const c = corteArvore(im), X = x * 16 + 8 - (im.width >> 1), Y = y * 16 + 16 - im.height;
+  const passo = Math.min(9, (im.width * 0.5) / Math.max(1, n));
+  return [X + c.tc + (i - (n - 1) / 2) * passo, Y + c.copaBaixo * 0.82 + (i % 2) * 3, 'copa'];
+}
+function moverBando(b, fora) {
+  const membros = W.aves.filter(a => a.bando === b); if (!membros.length) return;
+  const L = lugaresAves(), arv = fora ? null : sorteia(L.arvores);
+  const saida = fora || !arv ? foraDaTela(membros[0]) : null;
+  membros.forEach((a, i) => {
+    a.st = 'voa'; a.t = 0;
+    a.alvo = saida ? [saida[0] + i * 10, saida[1] + (i % 2) * 8, 'fora'] : meioCopa(arv, i, membros.length) || foraDaTela(a);
+    a.dur = i === 0 ? 8 + Math.random() * 10 : 999;
+  });
+  if (membros[0]) cantar(membros[0]);
+}
 function troncoPonto([x, y, o]) {
   const im = treeImg(o.kind, x, y); if (!im || !im.getContext) return null;
   const c = corteArvore(im), X = x * 16 + 8 - (im.width >> 1), Y = y * 16 + 16 - im.height;
@@ -88,7 +106,7 @@ function alvoAve(a) {
   switch (a.sp) {
     case 'garca': { const t = sorteia(L.lago); return t ? [t[0] * 16 + 8, t[1] * 16 + 12, 'lago'] : null; }
     case 'pica_pau': { const t = sorteia(L.arvores); return t ? troncoPonto(t) : null; }
-    case 'tucano': case 'arara_vermelha': case 'arara_caninde': { const t = sorteia(L.arvores); return t ? copaPonto(t) : null; }
+    case 'tucano': case 'arara_vermelha': case 'arara_caninde': { const t = sorteia(L.arvores); return t ? meioCopa(t) : null; }
     case 'beija_flor': {
       // v22: só voos curtos, de flor em flor ali perto
       const perto = L.flores.filter(([x, y]) => Math.hypot(x * 16 + 8 - a.x, y * 16 - a.y) < (a.x ? 64 : 140));
@@ -134,8 +152,15 @@ function atualizarAves(dt) {
       const raro = sp === 'pica_pau' || sp === 'tucano' || sp.startsWith('arara');
       if (raro && Math.random() > 0.025) continue;
       if (sp.startsWith('arara') && W.aves.some(b => b.sp.startsWith('arara'))) continue;
+      if (sp.startsWith('arara')) quer = Math.max(quer, 1);
       if (chuvaForca() > 0 && sp !== 'garca') quer = Math.min(quer, 1);
       const tem = W.aves.filter(a => a.sp === sp).length;
+      if (sp.startsWith('arara')) { // v23: araras sempre em bando de 3 ou 4
+        if (tem === 0) { const n = 3 + (Math.random() < 0.5 ? 1 : 0), b = 'b' + Math.random(), ang = Math.random() * Math.PI * 2;
+          for (let i = 0; i < n; i++) W.aves.push({ sp, v: 0, x: P1.x + Math.cos(ang) * 300 + i * 12, y: P1.y + Math.sin(ang) * 230 - 60 + (i % 2) * 9, st: 'voa', t: 0, f: Math.random() * 2, dir: 1, alvo: null, bando: b });
+          moverBando(b, false); }
+        continue;
+      }
       if (tem < quer && Math.random() < 0.5) { const a = novaAve(sp); if (a) W.aves.push(a); }
     }
   }
@@ -148,8 +173,9 @@ function atualizarAve(a, dt, ativas) {
   const inf = AVE_INFO[a.sp];
   a.f += dt; a.t += dt;
   const dp = Math.hypot(P1.x - a.x, P1.y - a.y);
-  if (!ativas && a.alvo && a.alvo[2] !== 'fora') { a.alvo = foraDaTela(a); a.st = 'voa'; }
+  if (!ativas && a.alvo && a.alvo[2] !== 'fora') { if (a.bando) { moverBando(a.bando, true); return; } a.alvo = foraDaTela(a); a.st = 'voa'; }
   // foge do jogador
+  if (a.bando && a.st !== 'voa' && dp < inf.foge) { moverBando(a.bando, Math.random() < 0.5 || !ativas); return; }
   if (a.st !== 'voa' && dp < inf.foge) {
     a.st = 'voa'; a.t = 0;
     a.alvo = a.sp === 'beija_flor' && ativas ? (alvoAve(a) || foraDaTela(a)) : Math.random() < 0.4 || !ativas ? foraDaTela(a) : (alvoAve(a) || foraDaTela(a));
@@ -187,6 +213,8 @@ function atualizarAve(a, dt, ativas) {
     if (Math.random() < dt * 0.6) { const nx = a.x + a.dir * 4; if (!blocked(Math.floor(nx / 16), Math.floor(a.y / 16))) a.x = nx; }
   }
   if (a.sp === 'pica_pau' && a.st === 'acao' && Math.floor(a.t * 1.2) !== a._bat) { a._bat = Math.floor(a.t * 1.2); if (a._bat % 2 === 0 && Math.hypot(a.x - P1.x, a.y - P1.y) < 260) somBicada(a); }
+  if (a.bando && a.t > (a.dur || 8)) { moverBando(a.bando, Math.random() < 0.5); return; }
+  if (a.bando && a.st === 'parado' && Math.random() < dt * 0.08) cantar(a); // araras pousadas gritam de vez em quando
   if (a.t > (a.dur || 8)) {
     a.t = 0;
     const raro = a.sp === 'pica_pau' || a.sp === 'tucano' || a.sp.startsWith('arara');
@@ -250,7 +278,7 @@ function desenharAves(ctx) {
 // ---------- sons ----------
 function volAve(a) { const d = Math.hypot(a.x - P1.x, a.y - P1.y); return Math.max(0, 1 - d / 300); }
 function cantar(a) {
-  const v = volAve(a); if (v <= 0.05) return;
+  const v = a.bando ? Math.max(volAve(a), 0) * 1 : volAve(a); if (v <= 0.05) return;
   const r = Math.random;
   switch (a.sp) {
     case 'passarinho': {
@@ -260,14 +288,16 @@ function cantar(a) {
     }
     case 'beija_flor': for (let i = 0; i < 3; i++) tone(5200 + r() * 800, 0.03, 'sine', 0.01 * v, -900, i * 0.06); break;
     case 'tucano': for (let i = 0; i < 2; i++) tone(480 + r() * 80, 0.13, 'sawtooth', 0.01 * v, -160, i * 0.22); break;
-    case 'arara_vermelha': case 'arara_caninde': tone(850 + r() * 200, 0.22, 'sawtooth', 0.012 * v, -420); noise(0.18, 0.012 * v, 1600, 'bandpass'); break;
+    case 'arara_vermelha': case 'arara_caninde': { const n = 1 + ((r() * 2) | 0); for (let i = 0; i < n; i++) { const d = i * 0.28; tone(780 + r() * 260, 0.24, 'sawtooth', 0.03 * v, -460, d); tone(1550 + r() * 300, 0.2, 'square', 0.008 * v, -700, d); noise(0.2, 0.02 * v, 1700, 'bandpass', d); } break; }
     case 'garca': if (r() < 0.4) tone(260, 0.25, 'sawtooth', 0.012 * v, -90); break;
     case 'pica_pau': tone(1700, 0.05, 'square', 0.008 * v, 300); tone(1500, 0.05, 'square', 0.008 * v, 300, 0.09); break;
   }
 }
 function cantarAlguma() {
   const perto = (W.aves || []).filter(a => a.sp !== 'libelula' && volAve(a) > 0.1);
-  if (perto.length) cantar(sorteia(perto));
+  const araras = perto.filter(a => a.bando);
+  if (araras.length && Math.random() < 0.6) cantar(sorteia(araras));
+  else if (perto.length) cantar(sorteia(perto));
   else if (Math.random() < 0.5) cantar({ sp: 'passarinho', x: P1.x + 200, y: P1.y }); // canto ao longe, na mata
 }
 function somBicada(a) { const v = volAve(a); for (let i = 0; i < 9; i++) noise(0.018, 0.045 * v, 1900, 'bandpass', i * 0.055); }

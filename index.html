@@ -80,7 +80,7 @@ button:focus-visible { outline: 3px solid #ffd23f; outline-offset: 2px; }
     <div class="row row2"><span id="c-season">Primavera</span><span><img id="ico-coin" alt="" style="vertical-align:-4px"> <span id="c-money">500</span></span></div>
     <div class="meters"><span>E</span><div class="meter" id="energy"><i id="energy-fill"></i></div><span>A</span><div class="meter" id="water"><i id="water-fill"></i></div></div>
   </div>
-  <div id="atalhos"><button id="btn-loja" class="atalho" aria-label="Comércio" title="Comércio"><img id="ico-loja" alt=""></button><button id="btn-hab" class="atalho" aria-label="Habilidades" title="Habilidades"><img id="ico-hab" alt=""></button></div>
+  <div id="atalhos"><button id="btn-loja" class="atalho" aria-label="Comércio" title="Comércio"><img id="ico-loja" alt=""></button><button id="btn-hab" class="atalho" aria-label="Habilidades" title="Habilidades"><img id="ico-hab" alt=""></button><button id="btn-cat" class="atalho" aria-label="Catálogo" title="Catálogo"><img id="ico-cat" alt=""></button></div>
   </div>
 </div>
 
@@ -219,6 +219,13 @@ table.help td:first-child { color: #7a2e12; white-space: nowrap; }
 .v15-lenha { display: flex; gap: 10px; align-items: center; background: var(--paper2); padding: 8px; border-radius: 4px; margin-bottom: 8px; }
 .v15-lenha img { width: 48px; height: 48px; image-rendering: pixelated; }
 .v15-bts { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 6px; }
+.v23-cat { display: flex; gap: 8px; align-items: flex-start; background: var(--paper2); border-radius: 5px; padding: 6px; margin-bottom: 6px; font-size: 18px; line-height: 1.1; }
+.v23-thumb { flex: none; width: 64px; height: 76px; display: flex; align-items: flex-end; justify-content: center; position: relative; }
+.v23-thumb img { max-width: 64px; max-height: 76px; image-rendering: pixelated; }
+.v23-thumb .v23-fruto { position: absolute; right: 0; bottom: 0; width: 22px; height: 22px; }
+.v23-ctx { flex: 1; }
+.v23-num { color: #2e6b1e; }
+.v23-lista { max-height: 62vh; overflow-y: auto; }
 </style>
 
 <div id="dialog" class="modal"><div class="panel"><div id="dlg-text"></div><div id="dlg-btns"></div></div></div>
@@ -412,6 +419,10 @@ const V19_PNG = {"graveto": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAwAA
 // ---- 00_sprites_v22.js ----
 // v22: colmeia (imagem enviada), mel (barril de favo da folha de itens) e 2º quadro do beija-flor (asa da própria imagem)
 const V22_PNG = {"mel": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAACYUlEQVR4Xq2TyW7TUBSGv+t4yNAMKmnTEBpEK6igKkKwQCyQEELiDXgKnoEFPA3iEdggFgwLQBShQgfogFqKMzqOHfv6+qJ40cIavv359P8658A/Iv6cv3a2gW1rri7X9aXFGkbOxBCggQ9bLl/2+yIOAtaPvZOxE8HDe2s05oq6VsoxCRNGgwHKcEhTjZKSVmuWUsEiSDSdoRKPn77KJJng0YObXGwW9dftDo0zPisrdS4kO8gLq6RSUnF32TGW2Nz12D8wWFtp8nnPE0+evcacCmareb25c8zd1Yh2u07OTnGqa0z6fQpFB+P8MsuhpO1ouq2E5+8PKcxUp82EMRWkWtGYc2hWYgwdYpUd4n4HYVlgGwSui22FGDYUtUepBFEsswqZ4NOXYxbbi7wbXuLHIMF1A+wwwCxYoGO0P+JnT7B5qNgYLbHQbLGx080EWYXtYIaPWz3qRUGvdIXBQLEddpEHCSo1SdMmObOKFjYHey67gzG/ktKpQI5csf4rr0vlKtdzHpWyg5A2plVEqQTPD3E9n+4wZtO3MUmQXjdbQJZAaM2NMwm9yOXF9zL5Up65eotUKSbBmHCSx+17+F7MfK5Hq5LnrUxP1zjl/u1b+k5bM1+zUFaerf0BltCkicIPE+bLgqEv8SLBp57mzfrGaYIp1uiY9e5ZFosLnKtVWGrbFHKaRCpc1+cwtjiKfH70xphRcHKJWYUp4/FEzPs/9eQo4HNnhpGzwNDzUVKjEodZPOTIoylivgXRyQX/9QtT7l5uUXFs3ajZCDNHHCXIRNHxJONIipfbR//4fv+b36SDJFAWSvo5AAAAAElFTkSuQmCC", "colmeia": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAsAAAAPCAYAAAAyPTUwAAABuElEQVR4XoWRu2pUURSGv30us8+Zi5KMiKPBicEuRVqxtLYQ0tjlCewFG3tfI1hoIz5AEAS1shiwEC+5mIsOo87tXPfZe0lOUBQGXN36+dbiX+uHBfXx8Z1FMt4iVUz+f9iZAdnbLcJkVz5v38aNB/8Mqd/dybNNwvxAlMopZinZ/ogqiwj762rt3k6N1TaGL7aImkPx2h1EL6HPN2mvXKLZEqrDd+K+v65hdfDyPtFwR0JxiFeCzcGGmB8VdpwizlJYTbV6QwV6MiDUQBCj8hg5vc1ZvFAhzRCMIi4SZnuvCEh+iqtKfO3AVngCNrO4skRcgdi8/k6AEi/SIcMc7j7c582kj9/TNK51aPWW8c+18dttgm4XHYJnsjnp2GAdzI8/Iep0teBKByLgHKQJZSGo0fNb4uUjjo8qug1LGIEYwZmKajrHTBNMXpLpFRVk7qLSdihXNzooJ4ipKKcp9luB8wwqAoyHu9A/C+Voe1W0H6HiCJcaypMJlBYzm5MnBbZxRa0/2j0Lpbf5VBlRKDOrbTQvx7Vd5fuwtFaDdSh/h3/45CZxx5f8wxeSrwlea1ldf/D+D/ILhl3foJ0aOjAAAAAASUVORK5CYII=", "colmeia_ico": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAoAAAAOCAYAAAAWo42rAAABkklEQVR4XmWRPYsTURSGn3vnZiYTdiCuaLRQZFGsREQsBRcEqxW2srSy8jfYiL/B1kbFQrCwE+wsbRYUxQ9kXdRElsRkkpm5X3PEgKLxdOfh4YVzXliZDw+3ef/g6irGrJK4mKH0fxj9t2h3rnNoMJOO/Swf727+k6F+b/tPr6BcKa23uPGEZneMrB1RJ2+9XSrLxOGTi+j4XaItETcnMR3SXo4uR/Lm9rmlqIbPrtENu6LTAuIMoqOtBfutQqwn1g11dlgZNfsq3juUH0ETwHtiCIgPRNtAcLTVnpiOikyc8OKdZmtzQGpL4jzgyhpVKwgpeSVorQIvXy249/gLwx9ArkgKQ5JloDXy61xnMd4qzp9IuHG5YL0c4WKCLCJ+XhEmU9q6oVLrGJ8fUAePO9k6VYD1+LIhBEvrLKGNeBexvb7SjfSp98e4aYP3LaEOxLLBTeeEssJLwdk7r9Eb249Qx84oEUdiHFk/JellGJOh1gb4oxeWpfxp5tP9S3TzRtLWMtnZo9VdzOC02rj5fPnwn3Fs0BWD1z3AAAAAAElFTkSuQmCC", "beija_flor": ["data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAoAAAAMCAYAAABbayygAAABU0lEQVR4Xn2RP0gCYQDF3+eZJ6QiXpSDZJkUeAZpppCBEUQQQdQWRERjU0tLQVFCc0sGEQUNEVji1tpkFA62FIo0FOHFRXj5j7TrCxUFUXrzDx7v9wj+yWZgC+GHMLX18yCtuO1jP66iIVoo5cFZO7A8tQRlGTy8O0Ui90QBCjvLk4PzAM3/ZOEe9YDnbTCoDYRYbA7a2aeH2auHzmmE9ChBKkoYG/HCyHVBp9TBwHCkUn02PQHx84Um131IvUsYd/gQf44j9SEgk84AJVqtFlyTEPVvkLUymDSD4HUQds8gXJZh9GjNhGVUVVBlHQD73Q32KwnOpEA2m4PTNIR2RkMW7QuVvfXVeych5ApFKvZGELuN4t4faTCiqOnZWJmH0iwQKGQIr0KTtTpYzs7MGtqKGpAWehvA3aNLiLEC5tyzTUdUxtRyk7igatUv2V8NNVX/AbYCar4HsxPAAAAAAElFTkSuQmCC", "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAoAAAAMCAYAAABbayygAAABIUlEQVR4XmNgoDZgBBk4/eR8hptfr/1n+M/AYCZmwhilG45hD6OSluF/MSUBBnkbAQY+IwkGnv88DC+evWCwMbBmkOeWZ/RR8wRrApu4yMuJ4fW7R//vlNozPHz4ikFVTpWBkZWR4den3wxnD51hUJVXYWQBKXxh4srwWuApw1/evwzcIrwM+w7sZxAWFWbQ1tBiYHnJxLBk9iIGsEI2FXUG9h9yDOyf7jAIijMziCqIMrK/ZWe4sOk8w9FNRxBWg0Db3HUMX3/8+v9a8RjDheNnGE41HwM7CwaYYIyq5CAGJplnjAxMfxlePH6B4Wu4QhBo9i9iYP3Fw8AI8SMKQFHYNGsNw+vz3xn8jX0xVII9AwMHbi7/z8byj3FV/XoMEwGMy1NuS5PTaQAAAABJRU5ErkJggg=="]};
+
+// ---- 00_sprites_v23.js ----
+// v23: muda (imagem enviada, em pixels limpos), abelha rainha, pote de mel e caixa de abelhas — imagens enviadas pelo usuário
+const V23_PNG = {"muda": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABYAAAAYCAYAAAD+vg1LAAACDElEQVR4Xp2VO0sDQRSFJ2KlohJ8ETUGUQkqCCoiCiEIlnYB09lbCD4KGyGlhQ/wV0RIp7UES1FBUAkoEqIGfBBUoq1yLpxxdneSGD9YmGx2zr333Du7PmVhMOD/5u3rfMFne6YSnk0QnU2Oy76xQEhtRlKyrjaAQxii68cxlTw6V/1hv06KAaoRr6lUEjjLZxUCmhZVwirMbG8yBZXez4oGqqiG2r88jABAvI+ffsMSW/amVVZhCDHrt1xRrqG5gA7AXrjZjKQkKO5bpwJ+bu+mVedIo3q8+BBhAPFs4k78tlkTnxmVKYK4dUaRUSjRK6IAwu/3RbWwNym/aQ3/RwIAv1eXoyLuaR69Q/TofMhTLpp5dZB3iJqjSaxzDBsAhDHDYCmW1Jt6pjtkzUzd2Tqs4IlzlwlQHoSbuhu0eHPwd80E6K9uHj1FSRA2GwYBegymFgfEJhwaUOrY15ijw2xRIiaAoHFuIEibgPu4O5rHLrMZzBbQBjRuY/lQ+lDuNMoJwlwClFe/8yzrh5dXneTt05cn4772OtXV2iL3w1sTDn8dHnMngmTWTrR4KVFA4c+VNs8bUKygP+VEkSFBMFysilWaWOeYGacvcx4LSHQ4qNc2K6yvTZQGsBmXmS3WlUS1xyZmM5l5KWzekpIvITzAaTEDoGxS7ntY9gtsvswRhELEfSj+RTXfO/ADPps5kXBrqfkAAAAASUVORK5CYII=", "rainha": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAATCAYAAACZZ43PAAADeklEQVR4XmWTTWhcVRTHf+fNe/M9TpLJJE1Nq4KLQg0FFVcFtS4qKoLiQnAjVFBRiBUjulO7sItIoogiCrrRiisDEVpRd5aqpTS0Jm0SEqtNkzQzmZfJvPl48949Mm9i0Xou9/t8/M/9nytab/BvMQK5fFa9rZqg3Ru1IJfLas3zhGDncEes/1hH2mDb9k3HiuM4hGH4P/WuA1E6zWAIY6B+AMbB4GBEQcCEISbSimL8A44olKqh0N+vm6WySKiUqhXJF9PqGEE1gVgtSpWy2AhhGFAo9KtbqQgiXQQigglNlL8EkOnr1aecPXw8cjsLoyMcSu1ib3Gokxy24xCPxxGrCz4aTccSiyDagEOM0FKsliC+ocdzkHaIb1r4YUioBmO67yERC9JxAPmeHt2quNJy4NbsoD7u9GMs+MlbYrG2LVboUBjo1Uq5LFbnYVSh46DTg5pH6Hmkk3ENGk1+XfxdCynR3pSoaddp1arkM0kNWk3CRtem02/wFdvJaaO8LX2FvPZok8/37ePewxn2pAa0ng4ol1wh8BErgbHaWCZ2cx1YpNnguWPfUQv3cvKST0JdNF5n9O0pglgITjoi3OpUV0ThDpTObBoNRsen9cJlVy/OXtEhO6HDTkKXl7f1t4V5PTo+rS1fCZreDbto0W410eoGL02e1jOXV3V9ZUmt/pRunX1E3V8Oazbl6OraNZ25MK+vTp5UbaxjPEU9r8uCmjpHP53RIw8N09+X5i/PcOjuO0igiIlFFP9wfoHBrEWpWuWzUy7Hn98vCeMQwX79vW/03NyGzq+t68ULS5rK5XVt7C4tjd2p2z8/pitv7taBZEZnZq/qH6slPT/3p45NTKnXVuSN4yf0iScfZjjts+o2sePbPDBykLi42H6KzVxAsp0nZrU4df4MVjtDX1+G667y9bc/YvvJAsWsct2tIzGlmBkgMC7zr4ygtMk9eoD21Fn2f3SF3bkEG5s2pUqN4WwKPzWAbWmL9aoPJBjOW4x/OUOQdDgwMUvLieFMLtC2oB23+eCrBV54+j62ysJVr44V/Q5g1y05HFw+OXGaiWPPEqw0JTcU08UXH6SRdbnn3XNU1+qSHcxpTL/gyDMHKbSL2MEc8tr704oxoBneefl+uS2b1eXGpiSbFoPFnNpquOZuS6fs+3qLurFVkrc+/F79mKEpA/wNhd/mxrpwankAAAAASUVORK5CYII=", "mel_pote": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABcAAAAXCAYAAADgKtSgAAAE3ElEQVR4Xp2VfUzUdRzHX9/f/e48QARBCWEagpCyRB4a5tNaT5tuqau0B01bPrOyNmeIkhoqyAEqATM1nZnapJYtzVTQNMuHNYsEM+FUQAVhIByHcHfc3e/b7qxNRJz1/vv7e3/fv/fn/f28RcnXW/g/0ABF6jhcuF5KAXqcvLg4XdzLpf5XYiHvftGlaJQUZMmMHcUow57GdqaMrBWvyJcWLxOKVEG4Uf4r+b8oLciXKZNzsDUZuDrfRPWuEtIzv2XX2nXSLVzeY4+mXCq4heCHwkyJNNBk7QCc+IUH4xbQqWoMiIqg5dxf5H56gKXvTpJzV6wR4lE8P1yQL12qndeiUwiKCQfpxjc8HDWiP/afKvGbMJwrX5YSPHQw1qpahsyZSlrKc70r93grhcbh/Fw5JbqegECFmNwP6LRW4Pi+lfrjZ3DpDHQpEKqDoGcSaC/9HadO4Kipx609xBah6fhu8yb5ZmQ152t9mLftDj5OJ78uSaa62gBOH6JHpqPHSsuV6/QXgseeTcKtgNAE9VZr7wM9Upglk2QlF2v1LC6x4OtuofT9QEICJVFDu5BGC1WX09C0fl7fW8y12OqaaPyxjBkfTyXd9InokRYNjUOFG+QIfTV2JYB5x25jkwa2TRpImI8CEhRNZdgQT9A1qi5leGPnHx3Owi0LWH4sk3RTnugRRY+Cg0XZMhYziUkqi47ewNpSQfELAoOE1jabN2KBwU7QBDGeC3BQeTEdgYpA8FGOSRjcnnnR3ZYjBdkyjjrGjVKJzW7kjuUSxW+MR0pwS6iqkdy2eETpCAr0EEiiI52gKDRdu9njyXht8VpRlCXj5A1GjzLwxMZWOixm9k2fQEyEZEwCCHw9PmCuAUubhsWiei1CwOj4PhhdEu0+l73kh4o2yZHadcbFCWI31OOyVLL/1bHERDoJ6YfXrsREjcEFjTh0KlXXFPZbRniZzTU6Br23ndQTq0jLNXXbLcqR/BwZr5lJThAY48Owttawd9por5rgwLt/6lSCaZ9VSWtDM2Gp57ncLxKjS2PfzVCmb93DwQUzMTj98Hh9LxRN0XDoBAEjgwh4eTflHyYzNg5UzYHqBpcwYptRTkOjQJEuODuFIW9/jrXDScbWjexdOIft10NZnre+m2oPlEarjfHxOg4Ut9C2fxpRE/oCbowJA7ArRjreMmNuc4Kwoz83kfZrHYwoe53YRd9w6uqTfFVrYI1plRDSs4TvU/7OitVi7YlB+Nj70HmxGYmKX1worvPthAwfSN/dUQQ6W7Dq+9Ja42BAhJ76OhdBIYLPFo1h6YYcoaF4o9eDXAgFoyaYPFtwusyIrbwZITT0if5Y/rxFv1EBhB0fB/W3sE08SkONHvfsc+yc/xRLc3OEqv2z4B8AxXPjzNWpYklRMGMS7ZwuU7hzoRmBxC+hP7Y/Wnk80p/48iTUbUn4zjrEnrlJLMktEBLloYXgjaKnOWanrxTrTw4kObEPJytUOi7cRko9Z8vdOAwqYSlfYOjyZXPKWNLy1gqdvC8aD0C3fe7pj51ZGTJr/C1+LjOCzs7zM4bSWdHIqUud7K71Z2W2SXjmonhb9OHoURZudOxat0Y2tzewcargl9988ZMWdtQFsDzHJHS9W9wDvTaRZ/iZqcu8VDoNluV1f32Pgr8BaUoCIpWQ+9cAAAAASUVORK5CYII=", "caixa_abelhas": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABQAAAAjCAYAAACU9ioYAAAEqUlEQVR4XqWWz29UVRTHP/fe9+ZHW6AztKWAkJSSKFWiSDUalWCI7tQdGxNdaaJxozExJi5cuTAxLjRqjCGY4B/gwsS4cmOMRAhRBFqgINAWKC2dUtr58d695tw382amU1uMJ5nM3Dvnfu85557zPUexjoxsK7qGypmpObWe/r8qNIA27trD4ZdeIIpqHP3sU4+3FnCw2o0Ctu/QIUafOMjD+x5l+/Z+5kslijt2MnZuDI585a1eDTi1sNW11999j90P7aWvvx+LolgsUpqfZ3x8HEFamF9gcmKC77/9usNiDyhgew4cYHT0cQ4eeBajA6xxOPlbaQqFAqVSyQPiHKh6WK3jxO8n+enYkRQ4ELDDr73B0889R8/GHmJnsTi0Uwkg+HXqilLgDFY2jGX/Y6M8sHeEK2cn4OgXzsfQakNXdw82BiUHvDTfq/PlJBAK6xRWKfK5LlyQaHnAjYXeNYEaHjbE+UsVur4ha6div/J7OgjXS697Fg+40oL/I95lec//JqLfPKOco9BbaMZwlaivKSsfSaBNmNRIPa7tKk5yTWyQb+eS7/T124xL9IDe3t4WQNcO6FcOtNZkszmsc+RzOfr7+siEYadHkpp1n7ydRjmsfxzJLocymkwmR1xZZOH6FS6dOYmKI3Y8uJ8tW7cQVR03Z65TiyMpAbQNWFpaasZwaekOgYtBErwrT3l5kalLp5m9cApTOs9gN8Qqx+TxKVzXAJuHH2HXjiEq1YjpmRuUazHT16aagLWliEyuG6s1F/46yfLUGMszZ+nLOgYGeihXy6BjNuU1c6XzTJ2YYHHLHjZsu5/h4RFu3Z7nXD3G3uVQw/zVC1wa/41w+SrZym3237eN2TtzaKPFKYQIdAg9mZCd/b1cnPqT0uIkc1dOs3P3kxQy2aaF6u40f/8yxga9wPDOPmZmFbG8jNUYjI+4RNfIWhlfdBtCTWGz4fLVU1w+fhG3WPSAKX199PbzmNoSXZmQu+Uq+VyWSqVCEATEEnwHYRgSx7Hfq9VqmExItVbDZXp4/5MfPeEqoa83X3mRp0Z6MMpinUUpnVhkNLOzc0RxlKwDQ7FQJLZxs1acI9bw6x+LfHnshySG1lYxKqoDabTSaK0IwwxbBwd9HkpyS14KQLma8KMvWaVQ2mJ0kompyx++9Qzd1iVUJCXkLU0I2h9tZK6QeGtlKaiokA8+/9m7nDapTZsKDORz2Dr1yIVNsm2CpkRSr0a5aLZcS2s/BdTKEJgAPPM6rk9OJy500rWXwcGt/kIrNF9pckmzjXrWFR8tuVyWoaGhulaLr6kke5IF8oAetLWWReIoxkncnKWyvNxC8PXClwsbLFQ/LLGUCLkWhk4tjKx0t4hACMKFOCV0kYiQUScJO3+5fGLbdDT9de3GHcI4j3JlpP0J87QBtsXScxPOKbLZPDduRalux+Tw3cevYkyFoOXWhO/a24TQVk1nefmdbzxYYyxJLZQNqZpCsYjRNcI2k9p7iFgGhqpOjrfOOI3WmorF+LisKUoKIEYKdKWsMn0Z9LpdsKXMVkgH4OXpm+Qor+jVLbONn3U06IiIfIeFHTa3jnX3IitnxH8AoEnvVla/YqMAAAAASUVORK5CYII="};
 
 // ---- 00_sprites_v9.js ----
 // ===== Fazenda Br v9 — desenhos enviados pelo usuário =====
@@ -1321,7 +1332,7 @@ function buildAllSprites() {
   aplicarV11();
   aplicarV12();
   aplicarV13();
-  aplicarV14(); aplicarV15(); aplicarV18(); aplicarV19(); aplicarV21(); aplicarV22();
+  aplicarV14(); aplicarV15(); aplicarV18(); aplicarV19(); aplicarV21(); aplicarV22(); aplicarV23();
   SPR.stumpVar = {};
   for (const kind in SPR.treeVar) SPR.stumpVar[kind] = SPR.treeVar[kind].map(tocoDaArvore);
 }
@@ -2550,9 +2561,9 @@ function gastaMadeira(n) { const r = tiraItem('madeira', n); if (r > 0) S.lenha 
 const LOJA = {
   'Ferramentas': [['enxada', 200], ['regador', 200], ['machado', 300], ['picareta', 300], ['foice', 150]],
   'Sementes': [['sem_brauna', 20], ['sem_angico', 20], ['sem_craibeira', 20], ['sem_jurema', 20], ['sem_mogno', 30], ['sem_seringueira', 25]],
-  'Mudas': [['muda_jabuticabeira', 300], ['muda_cajueiro', 300]],
+  'Mudas': [['muda_brauna', 60], ['muda_angico', 40], ['muda_craibeira', 50], ['muda_jurema', 35], ['muda_mogno', 90], ['muda_seringueira', 60], ['muda_palmeira', 70]],
   'Fazenda': [['rolo_arame', 250], ['roupa_apicultor', 400]],
-  'Animais': [['galao_leite', 300]],
+  'Animais': [['galao_leite', 300], ['caixa_abelhas', 350]],
 };
 const LOJA_ESPECIAL = { rolo_arame: { name: 'Rolo de arame liso', icon: 'arame', vem: ['arame', 20], desc: 'Um rolo com 20 linhas de arame liso. Cada linha, com 1 madeira, faz 1 cerca de arame (veja em Habilidades).' } };
 // ---------- habilidades: o que o fazendeiro já sabe fazer ----------
@@ -2705,11 +2716,13 @@ function colocarV15(tx, ty, it) {
     S.objs.set(key(bx, by), { t: 'parte', ax, ay });
   }
   else if (it.place === 'caixote') S.objs.set(k, { t: 'caixote', itens: [], jog: true });
+  else if (it.place === 'caixa_abelhas') { S.objs.set(k, { t: 'caixa_abelhas', jog: true }); UI.toast('Caixa de abelhas no lugar. Agora coloque uma abelha rainha.'); }
   removeSel(1); SFX.dig && SFX.dig(); burst(tx * 16 + 8, ty * 16 + 12, COL.woodL, 4);
 }
 // machado ou picareta: desfaz o que o jogador construiu e devolve o item
 function desfazerV15(o, tx, ty) {
   if (o.t === 'caixote' && o.itens && o.itens.some(s => s.n > 0)) { UI.toast('Esvazie o caixote antes de desmontar.'); SFX.thud(); return; }
+  if (o.t === 'caixa_abelhas') { if (!canAdd('caixa_abelhas', 1)) { UI.toast('A mochila está cheia!'); return; } S.objs.delete(key(tx, ty)); SFX.chop(); gain('caixa_abelhas', 1, tx, ty); if (o.rainha) { gain('abelha_rainha', 1, tx, ty); UI.toast('A rainha voltou para a mochila; a colmeia vai ter que se formar de novo.'); } return; }
   const id = o.t === 'caixote' ? 'caixote' : (o.t === 'portinha' || o.t === 'portao') ? (o.m === 'ferro' ? 'portao_ferro' : 'portao_madeira') : (o.m === 'ferro' ? 'cerca_arame' : 'cerca_madeira');
   if (!canAdd(id, 1)) { UI.toast('A mochila está cheia!'); return; }
   S.objs.delete(key(tx, ty));
@@ -2739,13 +2752,14 @@ function segurarV15(tile) {
     return true;
   }
   const o = S.objs.get(key(tx, ty));
+  if (o && o.t === 'tree' && o.stage >= 1 && o.stage <= 3) { infoMuda(o, tx, ty); return true; } // v23: segurar na muda mostra as informações
   if (o && o.t === 'caixote') {
     andarEFazer(tx, ty, () => { const o2 = S.objs.get(key(tx, ty)); if (!o2 || o2.t !== 'caixote' || S.carrega) return; S.objs.delete(key(tx, ty)); S.carrega = o2; SFX.ui(); buzz(20); UI.toast('Carregando o caixote. Segure o dedo num lugar livre para soltar.'); });
     return true;
   }
   return false;
 }
-function precisaSegurarV15(tile) { const o = S.objs.get(key(tile[0], tile[1])); return !!S.carrega || (o && o.t === 'caixote'); }
+function precisaSegurarV15(tile) { const o = S.objs.get(key(tile[0], tile[1])); return !!S.carrega || (o && (o.t === 'caixote' || (o.t === 'tree' && o.stage >= 1 && o.stage <= 3))); }
 
 // ---------- cadeira ----------
 function sentarV15() {
@@ -2760,9 +2774,10 @@ function interactV15(o, tx, ty) {
   if (o && o.t === 'cadeira') { sentarV15(); return true; }
   if (ehLenha(tx, ty)) { V15UI.lenha(); return true; }
   if (o && o.t === 'caixote') { V15UI.abrirCaixote(o); return true; }
+  if (o && o.t === 'caixa_abelhas') { interactCaixa(o, tx, ty); return true; }
   return false;
 }
-function especialV15(o, tx, ty) { return ehLenha(tx, ty) || (o && (o.t === 'cadeira' || o.t === 'caixote')); }
+function especialV15(o, tx, ty) { return ehLenha(tx, ty) || (o && (o.t === 'cadeira' || o.t === 'caixote' || o.t === 'caixa_abelhas')); }
 
 // ---------- desenho: jogador sentado, caixote nas mãos, setinhas ----------
 function desenharSentado(ctx) {
@@ -2919,6 +2934,7 @@ function espalharNoChao(tx, ty, dir, kind, sementes, mel = 0) {
   for (let i = 0; i < 8; i++) solta('madeira', 5, true);          // 8 galhos de 5 madeiras = 40
   for (let i = 0; i < sementes; i++) solta(WILD_TREES[kind].seed, 1, false);
   for (let i = 0; i < mel; i++) solta('mel', 1, false); // v22: mel da colmeia
+  if (mel > 0) solta('abelha_rainha', 1, false); // v23: a abelha rainha também cai
 }
 function chaoImg(d) {
   if (d.g >= 0) { if (SPR.graveto) return d.r < 0 && SPR.gravetoEsp ? SPR.gravetoEsp : SPR.graveto; const v = SPR.twigVar || [SPR.twig]; return v[d.g % v.length] || SPR.twig; }
@@ -3034,6 +3050,24 @@ function copaPonto([x, y, o]) {
   const im = treeImg(o.kind, x, y); if (!im) return null;
   return [x * 16 + 8 + (Math.random() - 0.5) * im.width * 0.5, y * 16 + 16 - im.height * (0.55 + Math.random() * 0.2), 'copa'];
 }
+// v23: araras (e tucano) pousam no meio da copa; o bando fica lado a lado
+function meioCopa([x, y, o], i = 0, n = 1) {
+  const im = treeImg(o.kind, x, y); if (!im || !im.getContext) return null;
+  const c = corteArvore(im), X = x * 16 + 8 - (im.width >> 1), Y = y * 16 + 16 - im.height;
+  const passo = Math.min(9, (im.width * 0.5) / Math.max(1, n));
+  return [X + c.tc + (i - (n - 1) / 2) * passo, Y + c.copaBaixo * 0.82 + (i % 2) * 3, 'copa'];
+}
+function moverBando(b, fora) {
+  const membros = W.aves.filter(a => a.bando === b); if (!membros.length) return;
+  const L = lugaresAves(), arv = fora ? null : sorteia(L.arvores);
+  const saida = fora || !arv ? foraDaTela(membros[0]) : null;
+  membros.forEach((a, i) => {
+    a.st = 'voa'; a.t = 0;
+    a.alvo = saida ? [saida[0] + i * 10, saida[1] + (i % 2) * 8, 'fora'] : meioCopa(arv, i, membros.length) || foraDaTela(a);
+    a.dur = i === 0 ? 8 + Math.random() * 10 : 999;
+  });
+  if (membros[0]) cantar(membros[0]);
+}
 function troncoPonto([x, y, o]) {
   const im = treeImg(o.kind, x, y); if (!im || !im.getContext) return null;
   const c = corteArvore(im), X = x * 16 + 8 - (im.width >> 1), Y = y * 16 + 16 - im.height;
@@ -3045,7 +3079,7 @@ function alvoAve(a) {
   switch (a.sp) {
     case 'garca': { const t = sorteia(L.lago); return t ? [t[0] * 16 + 8, t[1] * 16 + 12, 'lago'] : null; }
     case 'pica_pau': { const t = sorteia(L.arvores); return t ? troncoPonto(t) : null; }
-    case 'tucano': case 'arara_vermelha': case 'arara_caninde': { const t = sorteia(L.arvores); return t ? copaPonto(t) : null; }
+    case 'tucano': case 'arara_vermelha': case 'arara_caninde': { const t = sorteia(L.arvores); return t ? meioCopa(t) : null; }
     case 'beija_flor': {
       // v22: só voos curtos, de flor em flor ali perto
       const perto = L.flores.filter(([x, y]) => Math.hypot(x * 16 + 8 - a.x, y * 16 - a.y) < (a.x ? 64 : 140));
@@ -3091,8 +3125,15 @@ function atualizarAves(dt) {
       const raro = sp === 'pica_pau' || sp === 'tucano' || sp.startsWith('arara');
       if (raro && Math.random() > 0.025) continue;
       if (sp.startsWith('arara') && W.aves.some(b => b.sp.startsWith('arara'))) continue;
+      if (sp.startsWith('arara')) quer = Math.max(quer, 1);
       if (chuvaForca() > 0 && sp !== 'garca') quer = Math.min(quer, 1);
       const tem = W.aves.filter(a => a.sp === sp).length;
+      if (sp.startsWith('arara')) { // v23: araras sempre em bando de 3 ou 4
+        if (tem === 0) { const n = 3 + (Math.random() < 0.5 ? 1 : 0), b = 'b' + Math.random(), ang = Math.random() * Math.PI * 2;
+          for (let i = 0; i < n; i++) W.aves.push({ sp, v: 0, x: P1.x + Math.cos(ang) * 300 + i * 12, y: P1.y + Math.sin(ang) * 230 - 60 + (i % 2) * 9, st: 'voa', t: 0, f: Math.random() * 2, dir: 1, alvo: null, bando: b });
+          moverBando(b, false); }
+        continue;
+      }
       if (tem < quer && Math.random() < 0.5) { const a = novaAve(sp); if (a) W.aves.push(a); }
     }
   }
@@ -3105,8 +3146,9 @@ function atualizarAve(a, dt, ativas) {
   const inf = AVE_INFO[a.sp];
   a.f += dt; a.t += dt;
   const dp = Math.hypot(P1.x - a.x, P1.y - a.y);
-  if (!ativas && a.alvo && a.alvo[2] !== 'fora') { a.alvo = foraDaTela(a); a.st = 'voa'; }
+  if (!ativas && a.alvo && a.alvo[2] !== 'fora') { if (a.bando) { moverBando(a.bando, true); return; } a.alvo = foraDaTela(a); a.st = 'voa'; }
   // foge do jogador
+  if (a.bando && a.st !== 'voa' && dp < inf.foge) { moverBando(a.bando, Math.random() < 0.5 || !ativas); return; }
   if (a.st !== 'voa' && dp < inf.foge) {
     a.st = 'voa'; a.t = 0;
     a.alvo = a.sp === 'beija_flor' && ativas ? (alvoAve(a) || foraDaTela(a)) : Math.random() < 0.4 || !ativas ? foraDaTela(a) : (alvoAve(a) || foraDaTela(a));
@@ -3144,6 +3186,8 @@ function atualizarAve(a, dt, ativas) {
     if (Math.random() < dt * 0.6) { const nx = a.x + a.dir * 4; if (!blocked(Math.floor(nx / 16), Math.floor(a.y / 16))) a.x = nx; }
   }
   if (a.sp === 'pica_pau' && a.st === 'acao' && Math.floor(a.t * 1.2) !== a._bat) { a._bat = Math.floor(a.t * 1.2); if (a._bat % 2 === 0 && Math.hypot(a.x - P1.x, a.y - P1.y) < 260) somBicada(a); }
+  if (a.bando && a.t > (a.dur || 8)) { moverBando(a.bando, Math.random() < 0.5); return; }
+  if (a.bando && a.st === 'parado' && Math.random() < dt * 0.08) cantar(a); // araras pousadas gritam de vez em quando
   if (a.t > (a.dur || 8)) {
     a.t = 0;
     const raro = a.sp === 'pica_pau' || a.sp === 'tucano' || a.sp.startsWith('arara');
@@ -3207,7 +3251,7 @@ function desenharAves(ctx) {
 // ---------- sons ----------
 function volAve(a) { const d = Math.hypot(a.x - P1.x, a.y - P1.y); return Math.max(0, 1 - d / 300); }
 function cantar(a) {
-  const v = volAve(a); if (v <= 0.05) return;
+  const v = a.bando ? Math.max(volAve(a), 0) * 1 : volAve(a); if (v <= 0.05) return;
   const r = Math.random;
   switch (a.sp) {
     case 'passarinho': {
@@ -3217,14 +3261,16 @@ function cantar(a) {
     }
     case 'beija_flor': for (let i = 0; i < 3; i++) tone(5200 + r() * 800, 0.03, 'sine', 0.01 * v, -900, i * 0.06); break;
     case 'tucano': for (let i = 0; i < 2; i++) tone(480 + r() * 80, 0.13, 'sawtooth', 0.01 * v, -160, i * 0.22); break;
-    case 'arara_vermelha': case 'arara_caninde': tone(850 + r() * 200, 0.22, 'sawtooth', 0.012 * v, -420); noise(0.18, 0.012 * v, 1600, 'bandpass'); break;
+    case 'arara_vermelha': case 'arara_caninde': { const n = 1 + ((r() * 2) | 0); for (let i = 0; i < n; i++) { const d = i * 0.28; tone(780 + r() * 260, 0.24, 'sawtooth', 0.03 * v, -460, d); tone(1550 + r() * 300, 0.2, 'square', 0.008 * v, -700, d); noise(0.2, 0.02 * v, 1700, 'bandpass', d); } break; }
     case 'garca': if (r() < 0.4) tone(260, 0.25, 'sawtooth', 0.012 * v, -90); break;
     case 'pica_pau': tone(1700, 0.05, 'square', 0.008 * v, 300); tone(1500, 0.05, 'square', 0.008 * v, 300, 0.09); break;
   }
 }
 function cantarAlguma() {
   const perto = (W.aves || []).filter(a => a.sp !== 'libelula' && volAve(a) > 0.1);
-  if (perto.length) cantar(sorteia(perto));
+  const araras = perto.filter(a => a.bando);
+  if (araras.length && Math.random() < 0.6) cantar(sorteia(araras));
+  else if (perto.length) cantar(sorteia(perto));
   else if (Math.random() < 0.5) cantar({ sp: 'passarinho', x: P1.x + 200, y: P1.y }); // canto ao longe, na mata
 }
 function somBicada(a) { const v = volAve(a); for (let i = 0; i < 9; i++) noise(0.018, 0.045 * v, 1900, 'bandpass', i * 0.055); }
@@ -3340,6 +3386,215 @@ function abelhasAtacam(o, tx, ty) {
   UI.toast(`Ai! As abelhas te picaram! (-${dano} de energia)`); UI.refreshStatus();
 }
 
+// ---- 03m_v23.js ----
+// ===================== v23 =====================
+// Mudas das árvores da fazenda (vendidas no Comércio, plantar, regar, informações),
+// Catálogo (árvores e arbustos da fazenda), abelha rainha e caixa de abelhas.
+const V23 = {};
+function carregarV23() {
+  const t = [];
+  for (const k in V23_PNG) t.push(new Promise(ok => { const im = new Image(); im.onload = () => { const [c, x] = makeCanvas(im.width, im.height); x.drawImage(im, 0, 0); V23[k] = c; ok(); }; im.onerror = () => ok(); im.src = V23_PNG[k]; }));
+  return Promise.all(t);
+}
+function iconeDe(img) {
+  // cabe a imagem inteira num ícone 16x16 (sem distorcer)
+  const s = Math.min(16 / img.width, 16 / img.height, 1);
+  const [c, x] = makeCanvas(16, 16); x.imageSmoothingEnabled = false;
+  const w = Math.round(img.width * s), h = Math.round(img.height * s);
+  x.drawImage(img, (16 - w) >> 1, (16 - h) >> 1, w, h); return c;
+}
+function aplicarV23() {
+  if (V23.muda) {
+    // fases 0 e 1 (a muda) de todas as espécies = a muda enviada
+    for (const kind in SPR.treeYoung) { if (!SPR.treeYoung[kind]) continue; SPR.treeYoung[kind][0] = V23.muda; SPR.treeYoung[kind][1] = V23.muda; }
+    for (const kind in WILD_TREES) SPR.icon['muda_' + kind] = V23.muda;
+  }
+  if (V23.mel_pote) SPR.icon.mel = V23.mel_pote;
+  // ícone do Catálogo (livro): não veio imagem para ele
+  SPR.icon._catalogo = sprite(16, 16, c => {
+    R(c, 2, 2, 12, 12, '#2f6b26'); R(c, 2, 2, 12, 1, '#4f9a3a'); R(c, 2, 2, 2, 12, '#1f4d1a');
+    R(c, 4, 13, 10, 2, '#f2ead2'); R(c, 4, 14, 10, 1, '#d8ccaa');
+    R(c, 7, 5, 4, 3, '#8fd16a'); R(c, 8, 8, 2, 3, '#7a5030'); P(c, 9, 4, '#8fd16a'); P(c, 6, 6, '#62b23e');
+    R(c, 5, 11, 7, 1, '#d8b86a');
+  });
+  if (V23.rainha) SPR.icon.abelha_rainha = V23.rainha;
+  if (V23.caixa_abelhas) SPR.icon.caixa_abelhas = iconeDe(V23.caixa_abelhas);
+  if (typeof iconCache !== 'undefined') for (const k in iconCache) delete iconCache[k];
+  SPR.chaoIco = {};
+}
+
+// ---------- mudas ----------
+const FASES_ARVORE = ['Semente brotando', 'Muda', 'Arbusto', 'Arvorezinha', 'Árvore adulta'];
+function regadaHoje(o) { return o.regada === S.day || S.weather === 'chuva'; }
+// dias que faltam, em média, para virar adulta (com e sem regar todo dia)
+function diasParaAdulta(o) {
+  const p = (WILD_TREES[o.kind] && WILD_TREES[o.kind].cresce) || 0.2;
+  let seco = 0, molhado = 0;
+  for (let s = o.stage; s < 4; s++) {
+    const m = [2, 1, 1, 2][s];
+    seco += Math.max(m, 1) + (1 - p) / p;
+    const p2 = Math.min(1, p * 1.5);
+    molhado += Math.max(Math.ceil(m / 2), 1) + (1 - p2) / p2;
+  }
+  return [Math.round(seco), Math.round(molhado)];
+}
+function plantarMuda(tx, ty, it) {
+  const k = key(tx, ty), oo = S.objs.get(k);
+  if (!tillable(tx, ty) || (oo && oo.t !== 'tuft' && oo.t !== 'flor') || S.soil.has(k) || inHouse(tx, ty) || !lugarLivre(tx, ty)) { UI.toast('Não dá para plantar aqui.'); return; }
+  S.objs.set(k, { t: 'tree', kind: it.tree, stage: 1, hp: 10, d: 0, planta: true });
+  removeSel(1); SFX.plant(); burst(tx * 16 + 8, ty * 16 + 12, COL.tilledL, 5);
+  UI.toast(`Muda de ${WILD_TREES[it.tree].name} plantada. Regue todo dia para crescer mais rápido.`);
+}
+function regarMuda(o, tx, ty) {
+  if (regadaHoje(o)) { infoMuda(o, tx, ty); return; }
+  if (S.water <= 0) { UI.toast('O regador está vazio. Encha no poço ou na água do lago.'); SFX.thud(); return; }
+  S.water--; o.regada = S.day; splash(tx * 16 + 8, ty * 16 + 10, 6); SFX.water(); UI.refreshStatus();
+  UI.toast('Muda regada! Hoje ela cresce mais rápido.');
+}
+function infoMuda(o, tx, ty) {
+  const conhecida = o.planta || o.stage >= 4;
+  const nome = conhecida ? WILD_TREES[o.kind].name : 'espécie desconhecida';
+  const [seco, molhado] = diasParaAdulta(o);
+  const c = CATALOGO_ARVORES[o.kind] || {};
+  UI.dialog(`<div class="big">Muda — ${nome}</div>
+    <b>Fase:</b> ${FASES_ARVORE[o.stage]} (${o.stage + 1} de 5)<br>
+    <b>Regada hoje:</b> ${regadaHoje(o) ? (S.weather === 'chuva' ? 'sim (choveu)' : 'sim') : 'não'}<br>
+    <b>Para virar árvore adulta:</b> uns ${seco} dias sem regar, ou uns ${molhado} dias regando todo dia.<br>
+    ${conhecida && c.cresce ? `<b>Crescimento:</b> ${c.cresce}<br>` : ''}
+    ${conhecida && c.da ? `<b>Quando adulta dá:</b> ${c.da}<br>` : ''}
+    <span class="muted">Não cresce colada em outra árvore adulta. ${o.planta ? 'A enxada desenterra a muda e ela volta para a mochila.' : 'Ela nasceu sozinha: a enxada mostra a espécie quando desenterra.'}</span>`, [['Fechar']]);
+}
+function cavarMuda(o, tx, ty) {
+  const id = o.planta ? 'muda_' + o.kind : WILD_TREES[o.kind].seed;
+  if (!canAdd(id, 1)) { UI.toast('A mochila está cheia!'); return; }
+  S.objs.delete(key(tx, ty)); burst(tx * 16 + 8, ty * 16 + 10, COL.tilledL, 7); SFX.dig(); gain(id, 1, tx, ty);
+}
+// toque numa muda (fases 1 a 3): enxada desenterra, regador (ou troca automática) rega, o resto mostra as informações
+function mudaToque(o, tx, ty, it) {
+  if (it && it.tool === 'hoe') { cavarMuda(o, tx, ty); return true; }
+  const temRegador = S.inv.findIndex(sl => sl && ITEMS[sl.id].tool === 'can');
+  if (it && it.tool === 'can') { regarMuda(o, tx, ty); return true; }
+  if (S.autoTool && !regadaHoje(o) && temRegador >= 0 && it && it.cat === 'ferramenta') { S.sel = temRegador; UI.refreshHotbar(); regarMuda(o, tx, ty); return true; }
+  infoMuda(o, tx, ty); return true;
+}
+
+// ---------- catálogo ----------
+const CATALOGO_ARVORES = {
+  brauna: { sci: 'Melanoxylon brauna', txt: 'Árvore da Mata Atlântica de madeira escura e muito dura, usada em postes e vigas.', cresce: 'devagar', da: '40 madeiras e sementes' },
+  angico: { sci: 'Anadenanthera colubrina', txt: 'Comum no Cerrado e na Caatinga. Cresce rápido e tem casca rica em tanino.', cresce: 'rápido', da: '40 madeiras e sementes' },
+  craibeira: { sci: 'Tabebuia aurea', txt: 'Ipê-amarelo da Caatinga, de flores amarelas. Gosta de beira de rio.', cresce: 'médio', da: '40 madeiras e sementes' },
+  jurema: { sci: 'Mimosa tenuiflora', txt: 'Jurema-preta, árvore resistente da Caatinga. Uma das que crescem mais rápido.', cresce: 'muito rápido', da: '40 madeiras e sementes' },
+  mogno: { sci: 'Swietenia macrophylla', txt: 'Mogno-brasileiro, madeira nobre da Amazônia. É a que mais demora para crescer.', cresce: 'muito devagar', da: '40 madeiras e sementes' },
+  seringueira: { sci: 'Hevea brasiliensis', txt: 'Árvore da Amazônia de onde se tira o látex da borracha.', cresce: 'médio', da: '40 madeiras e sementes' },
+  palmeira: { sci: 'Cocos nucifera', txt: 'Coqueiro. Dá até 4 cocos de cada vez; toque no pé para colher.', cresce: 'médio', da: 'cocos, 40 madeiras' },
+};
+const CATALOGO_ARBUSTOS = {
+  verde: { nome: 'Arbusto verde', txt: 'Arbusto da mata. Não dá fruto; o machado tira 5 madeiras e a foice corta quando ainda é pequeno.', fruto: null },
+  vermelha: { nome: 'Amora vermelha', txt: 'Dá amoras vermelhas que amadurecem aos poucos (até 5). Toque no arbusto para colher.', fruto: 'amora' },
+  roxa: { nome: 'Amora roxa', txt: 'Dá amoras roxas que amadurecem aos poucos (até 5). Toque no arbusto para colher.', fruto: 'amora_roxa' },
+};
+const _thumb = {};
+function thumbURL(chave, fn) {
+  if (_thumb[chave]) return _thumb[chave];
+  try { const c = fn(); if (c) _thumb[chave] = c.toDataURL(); } catch (e) { }
+  return _thumb[chave] || '';
+}
+function contarFazenda() {
+  const arv = {}, arb = {};
+  for (const [k, o] of S.objs) {
+    if (o.t === 'tree' && WILD_TREES[o.kind]) {
+      const a = arv[o.kind] || (arv[o.kind] = { adultas: 0, jovens: 0, plantadas: 0, colmeias: 0 });
+      if (o.stage >= 4) a.adultas++; else if (o.stage >= 1 || o.planta) a.jovens++;
+      if (o.planta) a.plantadas++;
+      if (o.colmeia) a.colmeias++;
+    } else if (o.t === 'arbusto') {
+      const [x, y] = k.split(',').map(Number), e = o.esp || especieArbusto(x, y);
+      const b = arb[e] || (arb[e] = { grandes: 0, novos: 0 });
+      if (o.stage >= 4) b.grandes++; else b.novos++;
+    }
+  }
+  return { arv, arb };
+}
+V15UI.catAba = 'Árvores';
+V15UI.catalogo = function () {
+  const { arv, arb } = contarFazenda();
+  const abas = ['Árvores', 'Arbustos'].map(a => `<button class="v15-aba${a === this.catAba ? ' on' : ''}" data-cat="${a}">${a}</button>`).join('');
+  let corpo = '';
+  if (this.catAba === 'Árvores') {
+    const tem = Object.keys(WILD_TREES).filter(k => arv[k]);
+    corpo = tem.map(k => {
+      const a = arv[k], c = CATALOGO_ARVORES[k] || {}, W_ = WILD_TREES[k];
+      const img = thumbURL('arv_' + k, () => treeImg(k, 3, 5));
+      const [seco, molhado] = diasParaAdulta({ kind: k, stage: 1 });
+      return `<div class="v23-cat"><div class="v23-thumb"><img src="${img}" alt=""></div><div class="v23-ctx"><b>${W_.name}</b> <i class="muted">${c.sci || ''}</i><br>${c.txt || ''}<br>
+        <span class="v23-num">Na fazenda: <b>${a.adultas}</b> adulta${a.adultas === 1 ? '' : 's'}, <b>${a.jovens}</b> muda${a.jovens === 1 ? '' : 's'}${a.plantadas ? ` (${a.plantadas} plantada${a.plantadas === 1 ? '' : 's'} por você)` : ''}${a.colmeias ? `, ${a.colmeias} com colmeia` : ''}</span><br>
+        <small>Cresce ${c.cresce || ''}: da muda à árvore em uns ${seco} dias (regando todo dia, uns ${molhado}). Dá ${c.da || '40 madeiras'}. Semente: ${ITEMS[W_.seed] ? ITEMS[W_.seed].name : W_.seed}.</small></div></div>`;
+    }).join('') || '<span class="muted">Nenhuma árvore na fazenda ainda.</span>';
+    const faltam = Object.keys(WILD_TREES).length - tem.length;
+    if (faltam > 0) corpo += `<div class="muted v15-sub">Ainda faltam ${faltam} espécie${faltam === 1 ? '' : 's'} na fazenda. Plante e ela aparece aqui.</div>`;
+  } else {
+    const tem = Object.keys(CATALOGO_ARBUSTOS).filter(k => arb[k]);
+    corpo = tem.map(k => {
+      const b = arb[k], c = CATALOGO_ARBUSTOS[k];
+      const img = thumbURL('arb_' + k, () => bushImg(0, 0, 0));
+      return `<div class="v23-cat"><div class="v23-thumb"><img src="${img}" alt="">${c.fruto ? `<img class="v23-fruto" src="${iconURL(c.fruto)}" alt="">` : ''}</div><div class="v23-ctx"><b>${c.nome}</b><br>${c.txt}<br>
+        <span class="v23-num">Na fazenda: <b>${b.grandes}</b> grande${b.grandes === 1 ? '' : 's'}, <b>${b.novos}</b> crescendo</span></div></div>`;
+    }).join('') || '<span class="muted">Nenhum arbusto na fazenda ainda.</span>';
+  }
+  const html = `<div class="v15-abas">${abas}</div><div class="v23-lista">${corpo}</div>`;
+  if (UI.modal === 'v15') $('v15-corpo').innerHTML = html; else if (!this.abrir('Catálogo', html)) return;
+  this.tela = 'catalogo';
+  $('v15-corpo').querySelectorAll('[data-cat]').forEach(b => b.onclick = () => { SFX.ui(); this.catAba = b.dataset.cat; this.catalogo(); });
+};
+
+// ---------- caixa de abelhas ----------
+const CAIXA = { formar: 3, ciclo: 4 }; // 3 dias para formar a colmeia; mel a cada 4 dias (como a casa de abelhas do Stardew), o ano todo
+function caixaSprite(o, tx, ty) {
+  const im = V23.caixa_abelhas; if (!im) return null;
+  if (o.ativa) { W._colmVis = W._colmVis || []; W._colmVis.push([tx * 16 + 8, ty * 16 + 16 - im.height + 8, tx, ty]); }
+  return [im, tx * 16 + 8 - (im.width >> 1), ty * 16 + 16 - im.height];
+}
+function caixaPronta(o) { return o.ativa && o.mel; }
+function interactCaixa(o, tx, ty) {
+  const sl = S.inv[S.sel];
+  if (!o.rainha) {
+    if (sl && sl.id === 'abelha_rainha') {
+      sl.n--; if (sl.n <= 0) S.inv[S.sel] = null; o.rainha = true; o.dias = 0; UI.refreshHotbar(); SFX.ui();
+      UI.toast(`A abelha rainha entrou na caixa! Em ${CAIXA.formar} dias a colmeia fica pronta.`); return;
+    }
+    UI.message('Caixa de abelhas vazia.\nColoque uma abelha rainha: selecione a rainha e toque na caixa.\nA rainha vem das colmeias das árvores, quando você derruba uma.'); return;
+  }
+  if (!o.ativa) { UI.toast(`A colmeia está se formando: falta${CAIXA.formar - o.dias === 1 ? '' : 'm'} ${CAIXA.formar - o.dias} dia${CAIXA.formar - o.dias === 1 ? '' : 's'}.`); return; }
+  if (!o.mel) { const f = CAIXA.ciclo - (o.ciclo || 0); UI.toast(`As abelhas estão fazendo mel: pronto em ${f} dia${f === 1 ? '' : 's'}.`); return; }
+  if (!canAdd('mel', 1)) { UI.toast('A mochila está cheia!'); return; }
+  o.mel = false; o.ciclo = 0; gain('mel', 1, tx, ty); SFX.harvest();
+  // colher sem a roupa: as abelhas atacam
+  W.enxame = { t: 2.6, x: tx * 16 + 8, y: ty * 16 - 8 };
+  noise(0.6, 0.03, 300, 'bandpass');
+  if (!vestido()) { const dano = 15; S.energy = Math.max(-15, S.energy - dano); _ataqueT = 1; buzz([40, 30, 40]); tone(420, 0.12, 'square', 0.04, -200); UI.toast(`Ai! As abelhas te picaram! (-${dano} de energia) Use a roupa de apicultor.`); UI.refreshStatus(); }
+}
+function caixasNoite() {
+  for (const o of S.objs.values()) {
+    if (o.t !== 'caixa_abelhas' || !o.rainha) continue;
+    if (!o.ativa) { o.dias = (o.dias || 0) + 1; if (o.dias >= CAIXA.formar) { o.ativa = true; o.ciclo = 0; } continue; }
+    if (!o.mel) { o.ciclo = (o.ciclo || 0) + 1; if (o.ciclo >= CAIXA.ciclo) o.mel = true; }
+  }
+}
+// potinho de mel balançando em cima da caixa pronta
+function desenharMelPronto(ctx) {
+  if (!V23.mel_pote) return;
+  const t = animT;
+  for (const [k, o] of S.objs) {
+    if (o.t !== 'caixa_abelhas' || !caixaPronta(o)) continue;
+    const [x, y] = k.split(',').map(Number);
+    if (Math.abs(x * 16 - P1.x) > 420 || Math.abs(y * 16 - P1.y) > 420) continue;
+    const im = V23.mel_pote, s = 12 / Math.max(im.width, im.height), w = Math.round(im.width * s), h = Math.round(im.height * s);
+    const by = y * 16 + 16 - (V23.caixa_abelhas ? V23.caixa_abelhas.height : 32) - h - 4 + Math.round(Math.sin(t * 3) * 2);
+    ctx.fillStyle = 'rgba(255,255,255,.85)'; ctx.fillRect(x * 16 + 8 - (w >> 1) - 2, by - 2, w + 4, h + 4);
+    ctx.drawImage(im, x * 16 + 8 - (w >> 1), by, w, h);
+  }
+}
+
 // ---- 04_data.js ----
 // ===== Fazenda Br — dados do jogo =====
 // Valores próprios da Fazenda Br (inspirados no ritmo de jogos de fazenda)
@@ -3364,8 +3619,6 @@ const ITEMS = {
   // frutas e árvores
   jabuticaba: { name: 'Jabuticaba', cat: 'fruta', price: 90, energy: 15, desc: 'Nasce grudada no tronco da jabuticabeira.' },
   caju:       { name: 'Caju', cat: 'fruta', price: 80, energy: 15, desc: 'Fruta suculenta com a castanha na ponta.' },
-  muda_jabuticabeira: { name: 'Muda de Jabuticabeira', cat: 'muda', fruit: 'jabuticabeira', price: 300, desc: 'Árvore frutífera. Precisa de espaço livre ao redor. Adulta em 28 dias; dá frutos na primavera.' },
-  muda_cajueiro:      { name: 'Muda de Cajueiro', cat: 'muda', fruit: 'cajueiro', price: 300, desc: 'Árvore frutífera. Precisa de espaço livre ao redor. Adulta em 28 dias; dá frutos na primavera.' },
   // árvores de enfeite: não dão fruto
   // árvores de enfeite (v10): cada espécie tem a sua semente e o seu jeito de crescer
   sem_brauna:      { name: 'Semente de Braúna', cat: 'semente_arvore', tree: 'brauna', price: 5, desc: 'Árvore de madeira escura e copa verde-escura. Cresce devagar.' },
@@ -3439,9 +3692,13 @@ const FRUIT_TREES = {
   cajueiro:      { name: 'Cajueiro', fruit: 'caju' }
 };
 
+// v23: mudas das árvores da fazenda, abelha rainha e caixa de abelhas
+for (const k in WILD_TREES) ITEMS['muda_' + k] = { name: 'Muda de ' + WILD_TREES[k].name, cat: 'muda_arvore', tree: k, price: 40, desc: 'Plante num lugar livre e regue todo dia para crescer mais rápido. Toque na muda plantada para ver quanto falta.' };
+ITEMS.abelha_rainha = { name: 'Abelha rainha', cat: 'animal', price: 200, desc: 'Vem da colmeia de uma árvore derrubada. Coloque numa caixa de abelhas: em 3 dias a colmeia se forma e dá mel a cada 4 dias, o ano todo.' };
+ITEMS.caixa_abelhas = { name: 'Caixa de abelhas', cat: 'construcao', place: 'caixa_abelhas', price: 60, desc: 'Ponha num lugar livre e coloque uma abelha rainha. Colher o mel sem a roupa de apicultor dá picada.' };
 const START_ITEMS = [
   ['enxada', 1], ['regador', 1], ['machado', 1], ['picareta', 1], ['foice', 1],
-  ['muda_jabuticabeira', 1], ['muda_cajueiro', 1],
+  ['muda_angico', 1], ['muda_craibeira', 1],
   ['sem_brauna', 2], ['sem_angico', 2], ['sem_craibeira', 2], ['sem_jurema', 2], ['sem_mogno', 2], ['sem_seringueira', 2], ['coco', 2]
 ];
 
@@ -4120,6 +4377,7 @@ function interact(fromUse = false) {
   if (!it) return;
   if (it.place) return colocarV15(tx, ty, it);
   if (it.cat === 'semente') return plantCrop(tx, ty, it);
+  if (it.cat === 'muda_arvore') return plantarMuda(tx, ty, it); // v23
   if (it.cat === 'semente_arvore') return plantTree(tx, ty, it);
   // coco: numa terra livre vira coqueiro; em outro lugar, é comida
   if (it.tree) { const oo = S.objs.get(key(tx, ty)); if (tillable(tx, ty) && !S.soil.has(key(tx, ty)) && !inHouse(tx, ty) && (!oo || oo.t === 'tuft' || oo.t === 'flor')) return plantTree(tx, ty, it); }
@@ -4220,9 +4478,10 @@ function newDay() {
       // cada espécie cresce no seu ritmo; não vira árvore adulta colada em outra árvore adulta
       const cresce = (WILD_TREES[o.kind] && WILD_TREES[o.kind].cresce) || 0.2;
       // a semente fica pelo menos 2 noites no chão; a árvore média, pelo menos 2 noites antes de virar adulta
-      o.d = (o.d || 0) + 1;
+      const reg = o.stage < 4 && regadaHoje(o); // v23: muda regada cresce mais rápido
+      o.d = (o.d || 0) + (reg ? 2 : 1);
       const minimo = [2, 1, 1, 2][o.stage] || 0;
-      if (o.stage < 4 && o.d >= minimo && Math.random() < cresce && !(o.stage === 3 && arvoreAdultaPerto(k))) { o.stage++; o.d = 0; if (o.stage === 4) { o.hp = 10; if (o.kind !== 'palmeira' && Math.random() < 0.05) o.colmeia = true; } }
+      if (o.stage < 4 && o.d >= minimo && Math.random() < cresce * (reg ? 1.5 : 1) && !(o.stage === 3 && arvoreAdultaPerto(k))) { o.stage++; o.d = 0; if (o.stage === 4) { o.hp = 10; if (o.kind !== 'palmeira' && Math.random() < 0.05) o.colmeia = true; } }
       else if (o.stage === 4 && o.kind === 'palmeira') { if ((o.cocos || 0) < 4 && Math.random() < 0.6) o.cocos = (o.cocos || 0) + 1; } // primavera e verão: até 4 cocos
       else if (o.stage === 4 && !o.seed && Math.random() < 0.5) o.seed = true; // sacudir a árvore dá a semente
     } else if (o.t === 'arbusto') {
@@ -4234,6 +4493,7 @@ function newDay() {
     }
   }
   florestaCresce();
+  caixasNoite(); // v23
   // o mato volta a nascer aos poucos
   for (let i = 0; i < 8; i++) {
     const x = 3 + ((Math.random() * (MW - 6)) | 0), y = 8 + ((Math.random() * (MH - 12)) | 0);
@@ -4460,6 +4720,8 @@ function smartAct(tx, ty, repeat = false) {
   const ready = s && s.crop && s.crop.days >= CROPS[s.crop.id].total;
   const special = (tx === HOUSE.doorX && ty === HOUSE.doorY) || (o && (o.t === 'sign' || (o.t === 'ftree' && o.fruit > 0) || (o.t === 'tree' && o.stage === 4 && o.kind === 'palmeira' && o.cocos > 0) || o.t === 'quebrada' || o.t === 'cogumelo' || (o.t === 'arbusto' && o.stage >= 4 && o.frutos > 0) || (o.t === 'parte' && S.objs.get(key(o.ax, o.ay)) && S.objs.get(key(o.ax, o.ay)).t === 'quebrada'))) || especialV15(o, tx, ty);
   if (!repeat && (ready || special)) { interact(); HOLD.on = false; return; }
+  // v23: muda (fases 1 a 3): regar, desenterrar com a enxada ou ver as informações — nunca corta sem querer
+  if (o && o.t === 'tree' && o.stage >= 1 && o.stage <= 3) { HOLD.on = false; if (!repeat) mudaToque(o, tx, ty, it); return; }
   // árvore adulta: com ferramenta na mão, troca para o machado e corta; sem ferramenta, sacode
   if (!repeat && o && o.t === 'tree' && o.stage === 4 && !(it && it.cat === 'ferramenta' && S.autoTool) && !(it && it.tool === 'axe')) { interact(); return; }
   if (it && it.cat !== 'ferramenta') {
@@ -4585,6 +4847,7 @@ function objSprite(o, tx, ty) {
     case 'pedrao': { const im = SPR.pedrao ? SPR.pedrao[(o.v || 0) % SPR.pedrao.length] : SPR.boulder; return [im, X + 16 - (im.width >> 1), Y + 32 - im.height]; }
     case 'leite': return SPR.suporte5 ? [SPR.suporte5[Math.min(5, o.n || 0)], X, Y + 16 - 34] : [SPR.suporteN[Math.min(6, o.n || 0)], X, Y + 16 - 24];
     case 'cadeira': return SPR.cadeira ? [SPR.cadeira, X + 1, Y - 10] : null;
+    case 'caixa_abelhas': return caixaSprite(o, tx, ty);
     case 'caixote': return [SPR.caixote, X + 8 - (SPR.caixote.width >> 1), Y + 16 - SPR.caixote.height];
     case 'portinha': return [portinhaSprite(o, tx, ty), X, Y - 16];
     case 'sign': return [SPR.sign, X, Y - 16];
@@ -4722,6 +4985,7 @@ function render(dt) {
   if (typeof desenharBorboletas === 'function') desenharBorboletas(ctx);
   desenharAves(ctx);
   desenharAbelhas(ctx);
+  desenharMelPronto(ctx);
   desenharSetinhas(ctx);
   // sementes e cocos caindo
   if (typeof desenharCaindo === 'function') desenharCaindo(ctx);
@@ -4899,6 +5163,7 @@ const UI = {
     $('inv-close').addEventListener('click', () => UI.closeInv());
     $('btn-loja').addEventListener('click', () => { SFX.ui(); V15UI.loja(); });
     $('btn-hab').addEventListener('click', () => { SFX.ui(); V15UI.habilidades(); });
+    $('btn-cat').addEventListener('click', () => { SFX.ui(); V15UI.catalogo(); });
     $('v15-close').addEventListener('click', () => { SFX.ui(); V15UI.fechar(); });
     $('inv-sort').addEventListener('click', () => UI.sortInv());
     $('inv-lixo').addEventListener('click', () => UI.lixo());
@@ -4921,7 +5186,7 @@ const UI = {
     $('m-help').addEventListener('click', () => { UI.closeMenu(); UI.help(); });
     $('m-title').addEventListener('click', () => { UI.closeMenu(); UI.confirmTitle(); });
     $('ico-sun').src = iconURL('_sol'); $('ico-coin').src = iconURL('_moeda'); $('ico-bag').src = iconURL('_mochila');
-    $('ico-loja').src = iconURL('_loja'); $('ico-hab').src = iconURL('_lampada'); $('ico-lixo').src = iconURL('_lixo');
+    $('ico-loja').src = iconURL('_loja'); $('ico-hab').src = iconURL('_lampada'); $('ico-cat').src = iconURL('_catalogo'); $('ico-lixo').src = iconURL('_lixo');
   },
   refreshHotbar() {
     const slots = $('hotbar').children;
@@ -5235,7 +5500,7 @@ function loop(t) {
 }
 
 window.addEventListener('load', async () => {
-  await Promise.all([carregarArvoresPNG(), carregarExtras(), carregarV9(), carregarV10(), carregarV11(), carregarV13(), carregarV14(), carregarV15(), carregarV18(), carregarV19(), carregarV21(), carregarV22()]);
+  await Promise.all([carregarArvoresPNG(), carregarExtras(), carregarV9(), carregarV10(), carregarV11(), carregarV13(), carregarV14(), carregarV15(), carregarV18(), carregarV19(), carregarV21(), carregarV22(), carregarV23()]);
   buildAllSprites();
   initCanvas();
   UI.init();

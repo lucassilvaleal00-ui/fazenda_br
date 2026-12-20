@@ -21,8 +21,6 @@ const ITEMS = {
   // frutas e árvores
   jabuticaba: { name: 'Jabuticaba', cat: 'fruta', price: 90, energy: 15, desc: 'Nasce grudada no tronco da jabuticabeira.' },
   caju:       { name: 'Caju', cat: 'fruta', price: 80, energy: 15, desc: 'Fruta suculenta com a castanha na ponta.' },
-  muda_jabuticabeira: { name: 'Muda de Jabuticabeira', cat: 'muda', fruit: 'jabuticabeira', price: 300, desc: 'Árvore frutífera. Precisa de espaço livre ao redor. Adulta em 28 dias; dá frutos na primavera.' },
-  muda_cajueiro:      { name: 'Muda de Cajueiro', cat: 'muda', fruit: 'cajueiro', price: 300, desc: 'Árvore frutífera. Precisa de espaço livre ao redor. Adulta em 28 dias; dá frutos na primavera.' },
   // árvores de enfeite: não dão fruto
   // árvores de enfeite (v10): cada espécie tem a sua semente e o seu jeito de crescer
   sem_brauna:      { name: 'Semente de Braúna', cat: 'semente_arvore', tree: 'brauna', price: 5, desc: 'Árvore de madeira escura e copa verde-escura. Cresce devagar.' },
@@ -96,9 +94,13 @@ const FRUIT_TREES = {
   cajueiro:      { name: 'Cajueiro', fruit: 'caju' }
 };
 
+// v23: mudas das árvores da fazenda, abelha rainha e caixa de abelhas
+for (const k in WILD_TREES) ITEMS['muda_' + k] = { name: 'Muda de ' + WILD_TREES[k].name, cat: 'muda_arvore', tree: k, price: 40, desc: 'Plante num lugar livre e regue todo dia para crescer mais rápido. Toque na muda plantada para ver quanto falta.' };
+ITEMS.abelha_rainha = { name: 'Abelha rainha', cat: 'animal', price: 200, desc: 'Vem da colmeia de uma árvore derrubada. Coloque numa caixa de abelhas: em 3 dias a colmeia se forma e dá mel a cada 4 dias, o ano todo.' };
+ITEMS.caixa_abelhas = { name: 'Caixa de abelhas', cat: 'construcao', place: 'caixa_abelhas', price: 60, desc: 'Ponha num lugar livre e coloque uma abelha rainha. Colher o mel sem a roupa de apicultor dá picada.' };
 const START_ITEMS = [
   ['enxada', 1], ['regador', 1], ['machado', 1], ['picareta', 1], ['foice', 1],
-  ['muda_jabuticabeira', 1], ['muda_cajueiro', 1],
+  ['muda_angico', 1], ['muda_craibeira', 1],
   ['sem_brauna', 2], ['sem_angico', 2], ['sem_craibeira', 2], ['sem_jurema', 2], ['sem_mogno', 2], ['sem_seringueira', 2], ['coco', 2]
 ];
 

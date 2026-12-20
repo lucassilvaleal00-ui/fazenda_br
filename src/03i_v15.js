@@ -219,9 +219,9 @@ function gastaMadeira(n) { const r = tiraItem('madeira', n); if (r > 0) S.lenha 
 const LOJA = {
   'Ferramentas': [['enxada', 200], ['regador', 200], ['machado', 300], ['picareta', 300], ['foice', 150]],
   'Sementes': [['sem_brauna', 20], ['sem_angico', 20], ['sem_craibeira', 20], ['sem_jurema', 20], ['sem_mogno', 30], ['sem_seringueira', 25]],
-  'Mudas': [['muda_jabuticabeira', 300], ['muda_cajueiro', 300]],
+  'Mudas': [['muda_brauna', 60], ['muda_angico', 40], ['muda_craibeira', 50], ['muda_jurema', 35], ['muda_mogno', 90], ['muda_seringueira', 60], ['muda_palmeira', 70]],
   'Fazenda': [['rolo_arame', 250], ['roupa_apicultor', 400]],
-  'Animais': [['galao_leite', 300]],
+  'Animais': [['galao_leite', 300], ['caixa_abelhas', 350]],
 };
 const LOJA_ESPECIAL = { rolo_arame: { name: 'Rolo de arame liso', icon: 'arame', vem: ['arame', 20], desc: 'Um rolo com 20 linhas de arame liso. Cada linha, com 1 madeira, faz 1 cerca de arame (veja em Habilidades).' } };
 // ---------- habilidades: o que o fazendeiro já sabe fazer ----------
@@ -374,11 +374,13 @@ function colocarV15(tx, ty, it) {
     S.objs.set(key(bx, by), { t: 'parte', ax, ay });
   }
   else if (it.place === 'caixote') S.objs.set(k, { t: 'caixote', itens: [], jog: true });
+  else if (it.place === 'caixa_abelhas') { S.objs.set(k, { t: 'caixa_abelhas', jog: true }); UI.toast('Caixa de abelhas no lugar. Agora coloque uma abelha rainha.'); }
   removeSel(1); SFX.dig && SFX.dig(); burst(tx * 16 + 8, ty * 16 + 12, COL.woodL, 4);
 }
 // machado ou picareta: desfaz o que o jogador construiu e devolve o item
 function desfazerV15(o, tx, ty) {
   if (o.t === 'caixote' && o.itens && o.itens.some(s => s.n > 0)) { UI.toast('Esvazie o caixote antes de desmontar.'); SFX.thud(); return; }
+  if (o.t === 'caixa_abelhas') { if (!canAdd('caixa_abelhas', 1)) { UI.toast('A mochila está cheia!'); return; } S.objs.delete(key(tx, ty)); SFX.chop(); gain('caixa_abelhas', 1, tx, ty); if (o.rainha) { gain('abelha_rainha', 1, tx, ty); UI.toast('A rainha voltou para a mochila; a colmeia vai ter que se formar de novo.'); } return; }
   const id = o.t === 'caixote' ? 'caixote' : (o.t === 'portinha' || o.t === 'portao') ? (o.m === 'ferro' ? 'portao_ferro' : 'portao_madeira') : (o.m === 'ferro' ? 'cerca_arame' : 'cerca_madeira');
   if (!canAdd(id, 1)) { UI.toast('A mochila está cheia!'); return; }
   S.objs.delete(key(tx, ty));
@@ -408,13 +410,14 @@ function segurarV15(tile) {
     return true;
   }
   const o = S.objs.get(key(tx, ty));
+  if (o && o.t === 'tree' && o.stage >= 1 && o.stage <= 3) { infoMuda(o, tx, ty); return true; } // v23: segurar na muda mostra as informações
   if (o && o.t === 'caixote') {
     andarEFazer(tx, ty, () => { const o2 = S.objs.get(key(tx, ty)); if (!o2 || o2.t !== 'caixote' || S.carrega) return; S.objs.delete(key(tx, ty)); S.carrega = o2; SFX.ui(); buzz(20); UI.toast('Carregando o caixote. Segure o dedo num lugar livre para soltar.'); });
     return true;
   }
   return false;
 }
-function precisaSegurarV15(tile) { const o = S.objs.get(key(tile[0], tile[1])); return !!S.carrega || (o && o.t === 'caixote'); }
+function precisaSegurarV15(tile) { const o = S.objs.get(key(tile[0], tile[1])); return !!S.carrega || (o && (o.t === 'caixote' || (o.t === 'tree' && o.stage >= 1 && o.stage <= 3))); }
 
 // ---------- cadeira ----------
 function sentarV15() {
@@ -429,9 +432,10 @@ function interactV15(o, tx, ty) {
   if (o && o.t === 'cadeira') { sentarV15(); return true; }
   if (ehLenha(tx, ty)) { V15UI.lenha(); return true; }
   if (o && o.t === 'caixote') { V15UI.abrirCaixote(o); return true; }
+  if (o && o.t === 'caixa_abelhas') { interactCaixa(o, tx, ty); return true; }
   return false;
 }
-function especialV15(o, tx, ty) { return ehLenha(tx, ty) || (o && (o.t === 'cadeira' || o.t === 'caixote')); }
+function especialV15(o, tx, ty) { return ehLenha(tx, ty) || (o && (o.t === 'cadeira' || o.t === 'caixote' || o.t === 'caixa_abelhas')); }
 
 // ---------- desenho: jogador sentado, caixote nas mãos, setinhas ----------
 function desenharSentado(ctx) {

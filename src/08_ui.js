@@ -80,6 +80,7 @@ const UI = {
     $('inv-close').addEventListener('click', () => UI.closeInv());
     $('btn-loja').addEventListener('click', () => { SFX.ui(); V15UI.loja(); });
     $('btn-hab').addEventListener('click', () => { SFX.ui(); V15UI.habilidades(); });
+    $('btn-cat').addEventListener('click', () => { SFX.ui(); V15UI.catalogo(); });
     $('v15-close').addEventListener('click', () => { SFX.ui(); V15UI.fechar(); });
     $('inv-sort').addEventListener('click', () => UI.sortInv());
     $('inv-lixo').addEventListener('click', () => UI.lixo());
@@ -102,7 +103,7 @@ const UI = {
     $('m-help').addEventListener('click', () => { UI.closeMenu(); UI.help(); });
     $('m-title').addEventListener('click', () => { UI.closeMenu(); UI.confirmTitle(); });
     $('ico-sun').src = iconURL('_sol'); $('ico-coin').src = iconURL('_moeda'); $('ico-bag').src = iconURL('_mochila');
-    $('ico-loja').src = iconURL('_loja'); $('ico-hab').src = iconURL('_lampada'); $('ico-lixo').src = iconURL('_lixo');
+    $('ico-loja').src = iconURL('_loja'); $('ico-hab').src = iconURL('_lampada'); $('ico-cat').src = iconURL('_catalogo'); $('ico-lixo').src = iconURL('_lixo');
   },
   refreshHotbar() {
     const slots = $('hotbar').children;
@@ -416,7 +417,7 @@ function loop(t) {
 }
 
 window.addEventListener('load', async () => {
-  await Promise.all([carregarArvoresPNG(), carregarExtras(), carregarV9(), carregarV10(), carregarV11(), carregarV13(), carregarV14(), carregarV15(), carregarV18(), carregarV19(), carregarV21(), carregarV22()]);
+  await Promise.all([carregarArvoresPNG(), carregarExtras(), carregarV9(), carregarV10(), carregarV11(), carregarV13(), carregarV14(), carregarV15(), carregarV18(), carregarV19(), carregarV21(), carregarV22(), carregarV23()]);
   buildAllSprites();
   initCanvas();
   UI.init();

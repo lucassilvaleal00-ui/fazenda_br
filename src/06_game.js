@@ -477,6 +477,7 @@ function interact(fromUse = false) {
   if (!it) return;
   if (it.place) return colocarV15(tx, ty, it);
   if (it.cat === 'semente') return plantCrop(tx, ty, it);
+  if (it.cat === 'muda_arvore') return plantarMuda(tx, ty, it); // v23
   if (it.cat === 'semente_arvore') return plantTree(tx, ty, it);
   // coco: numa terra livre vira coqueiro; em outro lugar, é comida
   if (it.tree) { const oo = S.objs.get(key(tx, ty)); if (tillable(tx, ty) && !S.soil.has(key(tx, ty)) && !inHouse(tx, ty) && (!oo || oo.t === 'tuft' || oo.t === 'flor')) return plantTree(tx, ty, it); }
@@ -577,9 +578,10 @@ function newDay() {
       // cada espécie cresce no seu ritmo; não vira árvore adulta colada em outra árvore adulta
       const cresce = (WILD_TREES[o.kind] && WILD_TREES[o.kind].cresce) || 0.2;
       // a semente fica pelo menos 2 noites no chão; a árvore média, pelo menos 2 noites antes de virar adulta
-      o.d = (o.d || 0) + 1;
+      const reg = o.stage < 4 && regadaHoje(o); // v23: muda regada cresce mais rápido
+      o.d = (o.d || 0) + (reg ? 2 : 1);
       const minimo = [2, 1, 1, 2][o.stage] || 0;
-      if (o.stage < 4 && o.d >= minimo && Math.random() < cresce && !(o.stage === 3 && arvoreAdultaPerto(k))) { o.stage++; o.d = 0; if (o.stage === 4) { o.hp = 10; if (o.kind !== 'palmeira' && Math.random() < 0.05) o.colmeia = true; } }
+      if (o.stage < 4 && o.d >= minimo && Math.random() < cresce * (reg ? 1.5 : 1) && !(o.stage === 3 && arvoreAdultaPerto(k))) { o.stage++; o.d = 0; if (o.stage === 4) { o.hp = 10; if (o.kind !== 'palmeira' && Math.random() < 0.05) o.colmeia = true; } }
       else if (o.stage === 4 && o.kind === 'palmeira') { if ((o.cocos || 0) < 4 && Math.random() < 0.6) o.cocos = (o.cocos || 0) + 1; } // primavera e verão: até 4 cocos
       else if (o.stage === 4 && !o.seed && Math.random() < 0.5) o.seed = true; // sacudir a árvore dá a semente
     } else if (o.t === 'arbusto') {
@@ -591,6 +593,7 @@ function newDay() {
     }
   }
   florestaCresce();
+  caixasNoite(); // v23
   // o mato volta a nascer aos poucos
   for (let i = 0; i < 8; i++) {
     const x = 3 + ((Math.random() * (MW - 6)) | 0), y = 8 + ((Math.random() * (MH - 12)) | 0);
@@ -817,6 +820,8 @@ function smartAct(tx, ty, repeat = false) {
   const ready = s && s.crop && s.crop.days >= CROPS[s.crop.id].total;
   const special = (tx === HOUSE.doorX && ty === HOUSE.doorY) || (o && (o.t === 'sign' || (o.t === 'ftree' && o.fruit > 0) || (o.t === 'tree' && o.stage === 4 && o.kind === 'palmeira' && o.cocos > 0) || o.t === 'quebrada' || o.t === 'cogumelo' || (o.t === 'arbusto' && o.stage >= 4 && o.frutos > 0) || (o.t === 'parte' && S.objs.get(key(o.ax, o.ay)) && S.objs.get(key(o.ax, o.ay)).t === 'quebrada'))) || especialV15(o, tx, ty);
   if (!repeat && (ready || special)) { interact(); HOLD.on = false; return; }
+  // v23: muda (fases 1 a 3): regar, desenterrar com a enxada ou ver as informações — nunca corta sem querer
+  if (o && o.t === 'tree' && o.stage >= 1 && o.stage <= 3) { HOLD.on = false; if (!repeat) mudaToque(o, tx, ty, it); return; }
   // árvore adulta: com ferramenta na mão, troca para o machado e corta; sem ferramenta, sacode
   if (!repeat && o && o.t === 'tree' && o.stage === 4 && !(it && it.cat === 'ferramenta' && S.autoTool) && !(it && it.tool === 'axe')) { interact(); return; }
   if (it && it.cat !== 'ferramenta') {
