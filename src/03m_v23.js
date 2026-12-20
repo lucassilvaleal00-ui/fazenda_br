@@ -14,6 +14,21 @@ function iconeDe(img) {
   const w = Math.round(img.width * s), h = Math.round(img.height * s);
   x.drawImage(img, (16 - w) >> 1, (16 - h) >> 1, w, h); return c;
 }
+// v24: tira a borda escura de 1 pixel em volta de um desenho
+function semBorda(src) {
+  if (!src || !src.getContext) return src;
+  const [c, x] = makeCanvas(src.width, src.height); x.drawImage(src, 0, 0);
+  const d = x.getImageData(0, 0, c.width, c.height), p = d.data, W_ = c.width, H_ = c.height;
+  const a = (i, j) => i >= 0 && j >= 0 && i < W_ && j < H_ && p[(j * W_ + i) * 4 + 3] > 40;
+  const tirar = [];
+  for (let j = 0; j < H_; j++) for (let i = 0; i < W_; i++) {
+    const k = (j * W_ + i) * 4; if (p[k + 3] <= 40) continue;
+    const borda = !a(i - 1, j) || !a(i + 1, j) || !a(i, j - 1) || !a(i, j + 1);
+    if (borda && p[k] + p[k + 1] + p[k + 2] < 200) tirar.push(k);
+  }
+  for (const k of tirar) p[k + 3] = 0;
+  x.putImageData(d, 0, 0); return c;
+}
 function aplicarV23() {
   if (V23.muda) {
     // v24: a muda enviada é só o ícone da mochila e do Comércio; no chão continuam as fases de antes
@@ -28,7 +43,8 @@ function aplicarV23() {
     R(c, 5, 11, 7, 1, '#d8b86a');
   });
   if (V23.rainha) SPR.icon.abelha_rainha = V23.rainha;
-  if (V23.caixa_abelhas) SPR.icon.caixa_abelhas = iconeDe(V23.caixa_abelhas);
+  if (V23.caixa_abelhas) { V23.caixa_abelhas = semBorda(V23.caixa_abelhas); SPR.icon.caixa_abelhas = iconeDe(V23.caixa_abelhas); }
+  if (SPR.poco) SPR.poco = semBorda(SPR.poco); // v24: sem a borda preta
   if (typeof iconCache !== 'undefined') for (const k in iconCache) delete iconCache[k];
   SPR.chaoIco = {};
 }
