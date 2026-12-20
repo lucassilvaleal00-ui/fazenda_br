@@ -16,8 +16,7 @@ function iconeDe(img) {
 }
 function aplicarV23() {
   if (V23.muda) {
-    // fases 0 e 1 (a muda) de todas as espécies = a muda enviada
-    for (const kind in SPR.treeYoung) { if (!SPR.treeYoung[kind]) continue; SPR.treeYoung[kind][0] = V23.muda; SPR.treeYoung[kind][1] = V23.muda; }
+    // v24: a muda enviada é só o ícone da mochila e do Comércio; no chão continuam as fases de antes
     for (const kind in WILD_TREES) SPR.icon['muda_' + kind] = V23.muda;
   }
   if (V23.mel_pote) SPR.icon.mel = V23.mel_pote;
@@ -73,10 +72,10 @@ function infoMuda(o, tx, ty) {
     <b>Para virar árvore adulta:</b> uns ${seco} dias sem regar, ou uns ${molhado} dias regando todo dia.<br>
     ${conhecida && c.cresce ? `<b>Crescimento:</b> ${c.cresce}<br>` : ''}
     ${conhecida && c.da ? `<b>Quando adulta dá:</b> ${c.da}<br>` : ''}
-    <span class="muted">Não cresce colada em outra árvore adulta. ${o.planta ? 'A enxada desenterra a muda e ela volta para a mochila.' : 'Ela nasceu sozinha: a enxada mostra a espécie quando desenterra.'}</span>`, [['Fechar']]);
+    <span class="muted">Não cresce colada em outra árvore adulta. A enxada arranca a muda e ela vai para a mochila${o.planta ? '' : ' (aí você descobre a espécie)'}.</span>`, [['Fechar']]);
 }
 function cavarMuda(o, tx, ty) {
-  const id = o.planta ? 'muda_' + o.kind : WILD_TREES[o.kind].seed;
+  const id = o.stage >= 1 ? 'muda_' + o.kind : WILD_TREES[o.kind].seed; // v24: semente na fase 1 do jogador (0 aqui); muda da fase 2 em diante
   if (!canAdd(id, 1)) { UI.toast('A mochila está cheia!'); return; }
   S.objs.delete(key(tx, ty)); burst(tx * 16 + 8, ty * 16 + 10, COL.tilledL, 7); SFX.dig(); gain(id, 1, tx, ty);
 }
@@ -199,9 +198,9 @@ function desenharMelPronto(ctx) {
     if (o.t !== 'caixa_abelhas' || !caixaPronta(o)) continue;
     const [x, y] = k.split(',').map(Number);
     if (Math.abs(x * 16 - P1.x) > 420 || Math.abs(y * 16 - P1.y) > 420) continue;
-    const im = V23.mel_pote, s = 12 / Math.max(im.width, im.height), w = Math.round(im.width * s), h = Math.round(im.height * s);
-    const by = y * 16 + 16 - (V23.caixa_abelhas ? V23.caixa_abelhas.height : 32) - h - 4 + Math.round(Math.sin(t * 3) * 2);
-    ctx.fillStyle = 'rgba(255,255,255,.85)'; ctx.fillRect(x * 16 + 8 - (w >> 1) - 2, by - 2, w + 4, h + 4);
-    ctx.drawImage(im, x * 16 + 8 - (w >> 1), by, w, h);
+    // v24: o mel aparece dentro de um balão (folha de balões enviada)
+    const im = V23.balao_mel || V23.mel_pote;
+    const by = y * 16 + 16 - (V23.caixa_abelhas ? V23.caixa_abelhas.height : 32) - im.height - 1 + Math.round(Math.sin(t * 3) * 1.5);
+    ctx.drawImage(im, x * 16 + 8 - (im.width >> 1), by);
   }
 }

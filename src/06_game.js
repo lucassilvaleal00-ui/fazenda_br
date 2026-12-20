@@ -89,7 +89,7 @@ function newGameState(name) {
   const inv = new Array(INV_SIZE).fill(null);
   START_ITEMS.forEach(([id, n], i) => inv[i] = { id, n });
   return {
-    v: 1, mapV: MAP_V, name: name || 'Fazenda Br', day: 1, year: 1, time: DAY_START, money: 500,
+    v: 1, mapV: MAP_V, name: name || 'Fazenda Br', day: 1, year: 1, time: DAY_START, money: 1000,
     energy: MAX_ENERGY, water: MAX_WATER, weather: 'sol', tomorrow: 'sol', mes: 0, v13: true, v15: true, v17: true, v22: true, lenha: 0,
     inv, sel: 0, objs: m.objs, soil: new Map(),
     px: SPAWN.x, py: SPAWN.y, dir: 'down', stats: { colheitas: 0 }, autoTool: true
